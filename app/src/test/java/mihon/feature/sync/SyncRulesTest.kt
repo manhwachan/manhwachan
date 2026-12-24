@@ -100,6 +100,15 @@ class SyncRulesTest {
     }
 
     @Test
+    fun `downloading again after the storage was lost keeps the rest of the list`() {
+        val account = setOf("1", "2")
+        val lost = SyncRules.mergeDownloads(account, previouslyOnDevice = account, onDevice = emptySet(), canRemove = false)
+        // What's stored as being on the device is then nothing, as it would otherwise count as deleted here
+        SyncRules.mergeDownloads(lost, previouslyOnDevice = emptySet(), onDevice = setOf("1"), canRemove = true) shouldBe
+            account
+    }
+
+    @Test
     fun `deleting a download takes only that one off the list`() {
         SyncRules.mergeDownloads(setOf("1", "2", "3"), setOf("1", "2"), setOf("2", "4"), true) shouldBe
             setOf("2", "3", "4")
