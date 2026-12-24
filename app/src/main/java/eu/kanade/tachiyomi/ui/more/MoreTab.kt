@@ -35,7 +35,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import mihon.feature.recap.RecapScreen
+import mihon.feature.social.FriendsScreen
+import mihon.feature.social.ProfileScreen
+import mihon.feature.social.TwinScreen
 import mihon.feature.support.SupportUsScreen
+import mihon.feature.sync.AccountScreen
+import mihon.feature.sync.AccountViewModel
+import mihon.feature.together.ReadTogetherScreen
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -63,7 +70,14 @@ data object MoreTab : Tab {
         val navigator = LocalNavigator.currentOrThrow
         val viewModel = metroViewModel<MoreViewModel>()
         val downloadQueueState by viewModel.downloadQueueState.collectAsState()
+        val accountViewModel = metroViewModel<AccountViewModel>()
+        val accountStatus by accountViewModel.status.collectAsState()
         MoreScreen(
+            accountStatus = accountStatus,
+            onClickAccount = { navigator.push(AccountScreen()) },
+            onClickProfile = { navigator.push(ProfileScreen()) },
+            onClickFriends = { navigator.push(FriendsScreen()) },
+            onClickTwin = { navigator.push(TwinScreen()) },
             downloadQueueStateProvider = { downloadQueueState },
             downloadedOnly = viewModel.downloadedOnly,
             onDownloadedOnlyChange = { viewModel.downloadedOnly = it },
@@ -71,6 +85,8 @@ data object MoreTab : Tab {
             onIncognitoModeChange = { viewModel.incognitoMode = it },
             onClickDownloadQueue = { navigator.push(DownloadQueueScreen) },
             onClickCategories = { navigator.push(CategoryScreen()) },
+            onClickRecap = { navigator.push(RecapScreen()) },
+            onClickReadTogether = { navigator.push(ReadTogetherScreen()) },
             onClickStats = { navigator.push(StatsScreen()) },
             onClickDataAndStorage = { navigator.push(SettingsScreen(SettingsScreen.Destination.DataAndStorage)) },
             onClickSettings = { navigator.push(SettingsScreen()) },

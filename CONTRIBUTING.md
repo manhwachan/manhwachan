@@ -1,49 +1,37 @@
-Looking to report an issue/bug or make a feature request? Please refer to the [README file](https://github.com/mihonapp/mihon#issues-feature-requests-and-contributing).
+# Contributing to Manhwa Chan
 
----
+Issues and pull requests are welcome. For bigger changes, open an issue first so we can agree on the direction.
 
-Thanks for your interest in contributing to Mihon!
+If something is wrong in the reader, downloads, trackers or library, check whether it also happens in
+[Mihon](https://github.com/mihonapp/mihon). If it does, the fix belongs there, following
+[their guide](https://github.com/mihonapp/mihon/blob/main/CONTRIBUTING.md), and reaches this app with their next version.
 
+## Code
 
-# Code contributions
+You need JDK 21 and the Android SDK. Before sending a change:
 
-Pull requests are welcome!
+```
+./gradlew spotlessApply
+./gradlew :app:testDebugUnitTest
+```
 
-If you're interested in taking on [an open issue](https://github.com/mihonapp/mihon/issues), please comment on it so others are aware.
-You do not need to ask for permission nor an assignment.
+Changes to accounts, profiles, friends or messages also need the tests that run against the Firebase emulator, which
+check the security rules. [ACCOUNTS.md](./ACCOUNTS.md) shows how.
 
-## Prerequisites
+What this project added lives in `app/src/main/java/mihon/feature`: `recap`, `social`, `sync` and `together`. Keeping
+changes to Mihon's own files small makes it easier to take over their updates.
 
-Before you start, please note that the ability to use following technologies is **required** and that existing contributors will not actively teach them to you.
+## Forks
 
-- Basic [Android development](https://developer.android.com/)
-- [Kotlin](https://kotlinlang.org/)
+Forks are allowed under the [license](./LICENSE). Please give yours another name, icon and `applicationId`, connect it to
+a Firebase project of your own, and keep the credits to Mihon and Tachiyomi.
 
-### Tools
+## Releasing a new version
 
-- [Android Studio](https://developer.android.com/studio)
-- Emulator or phone with developer options enabled to test changes.
+The app finds new versions by itself in this repository's latest release. For that to work:
 
-## Getting help
-
-- Join [the Discord server](https://discord.gg/mihon) for online help and to ask questions while developing.
-
-# Translations
-
-Translations are done externally via Weblate. See [our website](https://mihon.app/docs/contribute#translation) for more details.
-
-
-# Forks
-
-Forks are allowed so long as they abide by [the project's LICENSE](https://github.com/mihonapp/mihon/blob/main/LICENSE).
-
-When creating a fork, remember to:
-
-- To avoid confusion with the main app:
-    - Change the app name
-    - Change the app icon
-    - Change or disable the [app update checker](https://github.com/mihonapp/mihon/blob/main/app/src/main/java/eu/kanade/tachiyomi/data/updater/AppUpdateChecker.kt)
-- To avoid installation conflicts:
-    - Change the `applicationId` in [`build.gradle.kts`](https://github.com/mihonapp/mihon/blob/main/app/build.gradle.kts)
-- To avoid having your data polluting the main app's analytics and crash report services:
-    - If you want to use Firebase analytics, replace [`google-services.json`](https://github.com/mihonapp/mihon/blob/main/app/src/standard/google-services.json) with your own
+1. Raise both `versionCode` and `versionName` in `app/build.gradle.kts`, and add the version to `CHANGELOG.md`.
+2. Build with `./gradlew :app:assembleRelease -Penable-updater`, signed with the same key as before. Android turns down
+   an update signed with another one.
+3. Publish a release tagged `v` and the version name, such as `v1.0.1`, with the APKs attached. Their names have to end
+   in the architecture, such as `-arm64-v8a.apk`. The one without an architecture is for every other phone.

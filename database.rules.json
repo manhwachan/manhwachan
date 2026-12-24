@@ -1,0 +1,67 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$code": {
+        ".read": "auth != null && (data.child('host').val() === auth.uid || data.child('guest').val() === auth.uid)",
+        ".write": "auth != null && (((!data.exists() || data.child('createdAt').val() < now - 86400000) && newData.child('host').val() === auth.uid && !newData.child('guest').exists()) || (data.child('host').val() === auth.uid && !newData.exists()))",
+        ".validate": "$code.matches(/^[A-Z2-9]{6}$/) && newData.hasChildren(['host', 'createdAt', 'manga'])",
+        "host": {
+          ".validate": "newData.isString()"
+        },
+        "createdAt": {
+          ".validate": "newData.val() === now"
+        },
+        "manga": {
+          ".validate": "newData.hasChildren(['source', 'sourceName', 'url', 'title'])",
+          "$field": {
+            ".validate": "$field.matches(/^(source|sourceName|url|title)$/) && newData.isString() && newData.val().length < 2000"
+          }
+        },
+        "guest": {
+          ".write": "auth != null && data.parent().child('host').exists() && ((!data.exists() && newData.val() === auth.uid && data.parent().child('createdAt').val() > now - 86400000) || (data.val() === auth.uid && (!newData.exists() || newData.val() === auth.uid)))",
+          ".validate": "newData.isString()"
+        },
+        "seen": {
+          "host": {
+            ".write": "auth != null && data.parent().parent().child('host').val() === auth.uid",
+            ".validate": "newData.val() === now"
+          },
+          "guest": {
+            ".write": "auth != null && data.parent().parent().child('guest').val() === auth.uid",
+            ".validate": "newData.val() === now"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "at": {
+          ".write": "auth != null && newData.exists() && (data.parent().child('host').val() === auth.uid || data.parent().child('guest').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['by', 'chapter', 'page', 'offset', 'time'])",
+          "by": {
+            ".validate": "newData.val() === 'host' || newData.val() === 'guest'"
+          },
+          "chapter": {
+            ".validate": "newData.isString() && newData.val().length < 2000"
+          },
+          "page": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "offset": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1"
+          },
+          "time": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

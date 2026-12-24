@@ -12,6 +12,7 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.interactor.AddTracks
 import eu.kanade.domain.track.service.DelayedTrackingUpdateWorker
 import eu.kanade.domain.track.service.TrackPreferences
+import eu.kanade.domain.ui.LayoutPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.tachiyomi.App
 import eu.kanade.tachiyomi.core.security.PrivacyPreferences
@@ -28,6 +29,7 @@ import eu.kanade.tachiyomi.data.library.MetadataUpdateWorker
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.updater.AppUpdateChecker
+import eu.kanade.tachiyomi.data.updater.AppUpdateWorker
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.util.ExtensionInstallActivity
 import eu.kanade.tachiyomi.network.JavaScriptEngine
@@ -45,6 +47,12 @@ import kotlinx.serialization.protobuf.ProtoBuf
 import mihon.core.metro.IsDebugBuild
 import mihon.domain.extension.interactor.GetExtensionStoreCountAsFlow
 import mihon.domain.extension.repository.ExtensionStoreRepository
+import mihon.feature.sync.RedownloadWorker
+import mihon.feature.sync.SyncBindings
+import mihon.feature.sync.SyncPreferences
+import mihon.feature.sync.SyncWorker
+import mihon.feature.sync.cloud.CloudConfig
+import mihon.feature.together.ReadTogether
 import nl.adaptivity.xmlutil.serialization.XML
 import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.category.interactor.GetCategories
@@ -59,7 +67,7 @@ import tachiyomi.domain.track.interactor.UpsertTrack
 
 @DependencyGraph(
     scope = AppScope::class,
-    bindingContainers = [AppBindings::class],
+    bindingContainers = [AppBindings::class, SyncBindings::class],
 )
 interface AppGraph : ViewModelGraph {
     fun inject(app: App)
@@ -73,6 +81,9 @@ interface AppGraph : ViewModelGraph {
     fun inject(backupCreateWorker: BackupCreateWorker)
     fun inject(delayedTrackingUpdateWorker: DelayedTrackingUpdateWorker)
     fun inject(downloadWorker: DownloadWorker)
+    fun inject(appUpdateWorker: AppUpdateWorker)
+    fun inject(syncWorker: SyncWorker)
+    fun inject(redownloadWorker: RedownloadWorker)
     fun inject(notificationReceiver: NotificationReceiver)
     fun inject(notificationReceiver: SecureActivityDelegateImpl)
     fun inject(extensionInstallActivity: ExtensionInstallActivity)
@@ -83,6 +94,7 @@ interface AppGraph : ViewModelGraph {
 
     val basePreferences: BasePreferences
     val uiPreferences: UiPreferences
+    val layoutPreferences: LayoutPreferences
     val readerPreferences: ReaderPreferences
     val networkPreferences: NetworkPreferences
     val libraryPreferences: LibraryPreferences
@@ -93,6 +105,10 @@ interface AppGraph : ViewModelGraph {
     val privacyPreferences: PrivacyPreferences
     val securityPreferences: SecurityPreferences
     val downloadPreferences: DownloadPreferences
+
+    val syncPreferences: SyncPreferences
+    val cloudConfig: CloudConfig
+    val readTogether: ReadTogether
 
     val crashLogUtil: CrashLogUtil
 

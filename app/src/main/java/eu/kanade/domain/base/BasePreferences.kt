@@ -56,4 +56,18 @@ class BasePreferences(
         Preference.appStateKey("skipped_app_update"),
         "",
     )
+
+    val autoDownloadAppUpdate: Preference<Boolean> = preferenceStore.getBoolean("auto_download_app_update", true)
+
+    /** The link of the update that's stored and ready to be installed. */
+    val downloadedAppUpdate: Preference<String> = preferenceStore.getString(
+        Preference.appStateKey("downloaded_app_update"),
+        "",
+    )
+
+    /** The last thing that was said about an update in a notification, so that it's said once. */
+    val notifiedAppUpdate: Preference<String> = preferenceStore.getString(
+        Preference.appStateKey("notified_app_update"),
+        "",
+    )
 }

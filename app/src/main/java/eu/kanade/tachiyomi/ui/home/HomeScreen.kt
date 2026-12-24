@@ -31,6 +31,9 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabNavigator
+import eu.kanade.domain.ui.model.AppLayout
+import eu.kanade.domain.ui.model.HomeTab
+import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
@@ -63,13 +66,14 @@ object HomeScreen : Screen() {
     @Suppress("ConstPropertyName")
     private const val TabNavigatorKey = "HomeTabs"
 
-    private val TABS = listOf(
-        LibraryTab,
-        UpdatesTab,
-        HistoryTab,
-        BrowseTab,
-        MoreTab,
-    )
+    private val HomeTab.tab: eu.kanade.presentation.util.Tab
+        get() = when (this) {
+            HomeTab.LIBRARY -> LibraryTab
+            HomeTab.UPDATES -> UpdatesTab
+            HomeTab.HISTORY -> HistoryTab
+            HomeTab.BROWSE -> BrowseTab
+            HomeTab.MORE -> MoreTab
+        }
 
     @Composable
     override fun Content() {
@@ -86,6 +90,7 @@ object HomeScreen : Screen() {
                 } else {
                     NavigationSuiteType.NavigationBar
                 }
+                val layout = LocalAppLayout.current
                 val navigationSuiteState = rememberNavigationSuiteScaffoldState()
                 LaunchedEffect(navigationSuiteState, tabletUi) {
                     if (tabletUi) navigationSuiteState.show()
@@ -107,7 +112,9 @@ object HomeScreen : Screen() {
                     ),
                     navigationItemVerticalArrangement = Arrangement.Center,
                     navigationItems = {
-                        TABS.fastForEach { NavigationSuiteItem(it, navigationSuiteType) }
+                        layout.shownTabs.fastForEach {
+                            NavigationSuiteItem(it.tab, navigationSuiteType, layout)
+                        }
                     },
                 ) {
                     AnimatedContent(
@@ -169,6 +176,7 @@ object HomeScreen : Screen() {
     private fun NavigationSuiteItem(
         tab: eu.kanade.presentation.util.Tab,
         navigationSuiteType: NavigationSuiteType,
+        layout: AppLayout,
     ) {
         val tabNavigator = LocalTabNavigator.current
         val navigator = LocalNavigator.currentOrThrow
@@ -190,13 +198,21 @@ object HomeScreen : Screen() {
                     contentDescription = tab.options.title,
                 )
             },
-            label = {
-                Text(
-                    text = tab.options.title,
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            label = if (layout.tabLabels) {
+                {
+                    Text(
+                        text = tab.options.title.let { if (layout.capitalLabels) it.uppercase() else it },
+                        style = if (layout.capitalLabels) {
+                            MaterialTheme.typography.labelSmall
+                        } else {
+                            MaterialTheme.typography.labelLarge
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            } else {
+                null
             },
             badge = tabBadge(tab),
         )

@@ -6,6 +6,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.animation.LinearInterpolator
 import androidx.core.app.ActivityCompat
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
@@ -23,6 +24,7 @@ import mihon.app.di.appGraph
 import tachiyomi.core.common.util.system.logcat
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Implementation of a [Viewer] to display pages with a [RecyclerView].
@@ -70,6 +72,12 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
      */
     private var currentPage: Any? = null
 
+    /**
+     * Position to keep to while following someone, and the height its page had when it was last applied.
+     */
+    private var followed: Pair<ReaderPage, Float>? = null
+    private var followedHeight = 0
+
     private val threshold: Int by lazy { readerPreferences.readerHideThreshold.get().threshold }
 
     init {
@@ -106,6 +114,10 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
                 }
             },
         )
+        recycler.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            // Pages change height when their image loads
+            if (followed != null) recycler.post { applyFollowed(smooth = false) }
+        }
         recycler.tapListener = { event ->
             val viewPosition = IntArray(2)
             recycler.getLocationOnScreen(viewPosition)
@@ -229,6 +241,8 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
         if (toChapter != null) {
             logcat { "Request preload destination chapter because we're on the transition" }
             activity.requestPreloadChapter(toChapter)
+        } else if (transition is ChapterTransition.Next) {
+            activity.onReachedEnd()
         }
     }
 
@@ -259,6 +273,44 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
             }
         } else {
             logcat { "Page $page not found in adapter" }
+        }
+    }
+
+    override fun getPosition(): Pair<ReaderPage, Float>? {
+        val position = layoutManager.findFirstVisibleItemPosition()
+        val page = adapter.items.getOrNull(position) as? ReaderPage ?: return null
+        val view = layoutManager.findViewByPosition(position)?.takeIf { it.height > 0 } ?: return null
+        return page to (-view.top.toFloat() / view.height).coerceIn(0f, 1f)
+    }
+
+    override fun follow(page: ReaderPage, offset: Float): Boolean {
+        val position = adapter.items.indexOf(page)
+        if (position == -1) return false
+        followed = page to offset
+        followedHeight = 0
+        if (layoutManager.findViewByPosition(position) != null) {
+            applyFollowed(smooth = true)
+        } else {
+            recycler.stopScroll()
+            layoutManager.scrollToPositionWithOffset(position, 0)
+        }
+        return true
+    }
+
+    override fun stopFollowing() {
+        followed = null
+    }
+
+    private fun applyFollowed(smooth: Boolean) {
+        val (page, offset) = followed ?: return
+        val view = layoutManager.findViewByPosition(adapter.items.indexOf(page)) ?: return
+        if (view.height == followedHeight) return
+        followedHeight = view.height
+        val distance = view.top + (offset * view.height).roundToInt()
+        if (smooth) {
+            recycler.smoothScrollBy(0, distance, LinearInterpolator(), FOLLOW_DURATION)
+        } else {
+            recycler.scrollBy(0, distance)
         }
     }
 
@@ -359,3 +411,6 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
 
 // Double the cache size to reduce rebinds/recycles incurred by the extra layout space on scroll direction changes
 private const val RECYCLER_VIEW_CACHE_SIZE = 4
+
+// About as long as it takes for the next position to arrive
+private const val FOLLOW_DURATION = 250

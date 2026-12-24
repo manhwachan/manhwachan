@@ -10,12 +10,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.ui.model.MangaPageStyle
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.AppBarTitle
 import eu.kanade.presentation.components.DownloadDropdownMenu
 import eu.kanade.presentation.manga.DownloadAction
+import eu.kanade.presentation.theme.LocalAppLayout
+import mihon.feature.recap.SystemBarIcons
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.FilterList
@@ -49,6 +55,9 @@ fun MangaToolbar(
     modifier: Modifier = Modifier,
 ) {
     val isActionMode = actionModeCounter > 0
+    val isBlurred = LocalAppLayout.current.mangaPage == MangaPageStyle.BLURRED
+    val headerColor = if (isBlurred) MangaBlurScrim else mangaHeaderColor()
+    if (isBlurred) SystemBarIcons(dark = false)
     AppBar(
         titleContent = {
             if (isActionMode) {
@@ -58,9 +67,14 @@ fun MangaToolbar(
             }
         },
         modifier = modifier,
-        backgroundColor = MaterialTheme.colorScheme
-            .surfaceColorAtElevation(3.dp)
+        backgroundColor = headerColor
+            .takeOrElse { MaterialTheme.colorScheme.surfaceColorAtElevation(3.dp) }
             .copy(alpha = if (isActionMode) 1f else backgroundAlphaProvider()),
+        contentColor = when {
+            isBlurred -> Color.White
+            headerColor.isSpecified -> MaterialTheme.colorScheme.onPrimaryContainer
+            else -> null
+        },
         navigateUp = navigateUp,
         actions = {
             var downloadExpanded by remember { mutableStateOf(false) }

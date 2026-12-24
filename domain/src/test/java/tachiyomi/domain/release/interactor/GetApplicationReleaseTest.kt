@@ -96,4 +96,24 @@ class GetApplicationReleaseTest {
 
         result shouldBe GetApplicationRelease.Result.NoNewUpdate
     }
+
+    @Test
+    fun `Only a higher version is an update`() = runTest {
+        suspend fun isUpdate(old: String, new: String): Boolean {
+            coEvery { releaseService.latest(any()) } returns Release(new, "", "", "")
+            val arguments = GetApplicationRelease.Arguments(
+                isFoss = false,
+                isNightly = false,
+                commitCount = 0,
+                versionName = old,
+                repository = "test",
+            )
+            return getApplicationRelease.await(arguments) is GetApplicationRelease.Result.NewUpdate
+        }
+        isUpdate("1.0.0", "v1.0.1") shouldBe true
+        isUpdate("1.0.9", "v1.1.0") shouldBe true
+        isUpdate("1.0.0", "v1.0.0.1") shouldBe true
+        isUpdate("1.1.0", "v1.0.9") shouldBe false
+        isUpdate("1.0.1", "v1.0") shouldBe false
+    }
 }

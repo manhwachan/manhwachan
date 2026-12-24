@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
@@ -70,7 +71,12 @@ import coil3.request.crossfade
 import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownAnnotatorConfig
 import com.mikepenz.markdown.utils.getUnescapedTextInNode
+import eu.kanade.domain.ui.model.MangaPageStyle
 import eu.kanade.presentation.components.DropdownMenu
+import eu.kanade.presentation.theme.HeaderSheet
+import eu.kanade.presentation.theme.HeaderSheetHeight
+import eu.kanade.presentation.theme.LocalAppLayout
+import eu.kanade.presentation.theme.header
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.getNameForMangaInfo
@@ -111,6 +117,20 @@ import kotlin.math.roundToInt
 import kotlin.time.Clock
 import kotlin.time.Instant
 
+/** Height of the part of the banner that nothing is on top of. */
+private val BannerHeight = 160.dp
+
+/** Darkens the blurred cover enough for white text, also on covers that are white themselves. */
+val MangaBlurScrim = Color(0xFF17151C)
+
+/** Color behind the top of the manga page, unspecified in layouts that show the cover there. */
+@Composable
+fun mangaHeaderColor(): Color = if (LocalAppLayout.current.mangaPage == MangaPageStyle.COLORED) {
+    MaterialTheme.colorScheme.primaryContainer
+} else {
+    Color.Unspecified
+}
+
 @Composable
 fun MangaInfoBox(
     isTabletUi: Boolean,
@@ -122,36 +142,71 @@ fun MangaInfoBox(
     doSearch: (query: String, global: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val headerColor = mangaHeaderColor()
+    val style = LocalAppLayout.current.mangaPage
+    val isBanner = style == MangaPageStyle.BANNER
+    val isBlurred = style == MangaPageStyle.BLURRED
+    val topPadding = appBarPadding + if (isBanner) BannerHeight else 0.dp
+    val bottomPadding = when {
+        headerColor.isSpecified -> HeaderSheetHeight + 16.dp
+        isBlurred -> 16.dp
+        else -> 0.dp
+    }
     Box(modifier = modifier) {
         // Backdrop
-        val backdropGradientColors = listOf(
-            Color.Transparent,
-            MaterialTheme.colorScheme.background,
-        )
-        AsyncImage(
-            model = ImageRequest.Builder(LocalContext.current)
-                .data(manga)
-                .crossfade(true)
-                .build(),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .matchParentSize()
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        brush = Brush.verticalGradient(colors = backdropGradientColors),
-                    )
-                }
-                .blur(4.dp)
-                .alpha(0.2f),
-        )
+        if (headerColor.isSpecified) {
+            Box(modifier = Modifier.matchParentSize().header(headerColor))
+            HeaderSheet(modifier = Modifier.align(Alignment.BottomCenter))
+        } else {
+            val background = MaterialTheme.colorScheme.background
+            val backdropGradient = when {
+                isBlurred -> Brush.verticalGradient(
+                    0f to MangaBlurScrim.copy(alpha = 0.72f),
+                    1f to MangaBlurScrim.copy(alpha = 0.6f),
+                )
+                isBanner -> Brush.verticalGradient(
+                    0f to background.copy(alpha = 0.92f), // Behind the toolbar's icons
+                    0.2f to background.copy(alpha = 0.85f),
+                    0.35f to background.copy(alpha = 0f),
+                    0.6f to background.copy(alpha = 0.88f), // Behind the title
+                    1f to background,
+                )
+                else -> Brush.verticalGradient(colors = listOf(Color.Transparent, background))
+            }
+            AsyncImage(
+                model = ImageRequest.Builder(LocalContext.current)
+                    .data(manga)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .matchParentSize()
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(brush = backdropGradient)
+                    }
+                    .then(
+                        when {
+                            isBanner -> Modifier
+                            isBlurred -> Modifier.blur(24.dp)
+                            else -> Modifier.blur(4.dp).alpha(0.2f)
+                        },
+                    ),
+            )
+        }
 
         // Manga & source info
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        val contentColor = when {
+            isBlurred -> Color.White
+            headerColor.isSpecified -> MaterialTheme.colorScheme.onPrimaryContainer
+            else -> MaterialTheme.colorScheme.onSurface
+        }
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
             if (!isTabletUi) {
                 MangaAndSourceTitlesSmall(
-                    appBarPadding = appBarPadding,
+                    topPadding = topPadding,
+                    bottomPadding = bottomPadding,
                     manga = manga,
                     source = source,
                     isStubSource = isStubSource,
@@ -160,7 +215,8 @@ fun MangaInfoBox(
                 )
             } else {
                 MangaAndSourceTitlesLarge(
-                    appBarPadding = appBarPadding,
+                    topPadding = topPadding,
+                    bottomPadding = bottomPadding,
                     manga = manga,
                     source = source,
                     isStubSource = isStubSource,
@@ -344,7 +400,8 @@ fun ExpandableMangaDescription(
 
 @Composable
 private fun MangaAndSourceTitlesLarge(
-    appBarPadding: Dp,
+    topPadding: Dp,
+    bottomPadding: Dp,
     manga: Manga,
     source: Source,
     isStubSource: Boolean,
@@ -354,7 +411,7 @@ private fun MangaAndSourceTitlesLarge(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, top = appBarPadding + 16.dp, end = 16.dp),
+            .padding(start = 16.dp, top = topPadding + 16.dp, end = 16.dp, bottom = bottomPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         MangaCover.Book(
@@ -382,7 +439,8 @@ private fun MangaAndSourceTitlesLarge(
 
 @Composable
 private fun MangaAndSourceTitlesSmall(
-    appBarPadding: Dp,
+    topPadding: Dp,
+    bottomPadding: Dp,
     manga: Manga,
     source: Source,
     isStubSource: Boolean,
@@ -392,7 +450,7 @@ private fun MangaAndSourceTitlesSmall(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, top = appBarPadding + 16.dp, end = 16.dp),
+            .padding(start = 16.dp, top = topPadding + 16.dp, end = 16.dp, bottom = bottomPadding),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

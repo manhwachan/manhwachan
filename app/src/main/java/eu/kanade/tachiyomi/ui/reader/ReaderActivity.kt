@@ -25,15 +25,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.unit.dp
 import androidx.core.content.getSystemService
 import androidx.core.graphics.Insets
@@ -42,10 +46,13 @@ import androidx.core.transition.doOnEnd
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.google.android.material.transition.platform.MaterialContainerTransform
 import com.hippo.unifile.UniFile
+import dev.icerock.moko.resources.StringResource
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.reader.DisplayRefreshHost
@@ -88,6 +95,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -96,12 +104,21 @@ import kotlinx.coroutines.launch
 import logcat.LogPriority
 import mihon.app.di.AppGraph
 import mihon.core.metro.metroGraph
+import mihon.feature.recap.FinishedDialog
+import mihon.feature.sync.cloud.CloudException
+import mihon.feature.together.ReadTogetherPill
+import mihon.feature.together.ReadTogetherSheet
+import mihon.feature.together.ReaderFollower
+import mihon.feature.together.RoomManga
+import mihon.feature.together.RoomPosition
 import tachiyomi.core.common.Constants
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.util.collectAsState
+import tachiyomi.source.local.isLocal
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 
 class ReaderActivity : BaseActivity() {
@@ -126,6 +143,12 @@ class ReaderActivity : BaseActivity() {
 
     val viewModel by viewModels<ReaderViewModel> { graph.viewModelFactory }
     private var assistUrl: String? = null
+
+    private val readTogether by lazy { graph.readTogether }
+    private val follower by lazy {
+        ReaderFollower(readTogether, viewModel) { toast(MR.strings.together_error_chapter) }
+    }
+    private var readTogetherError by mutableStateOf<StringResource?>(null)
 
     /**
      * Configuration at reader level, like background color or forced orientation.
@@ -246,6 +269,14 @@ class ReaderActivity : BaseActivity() {
                 }
             }
             .launchIn(lifecycleScope)
+
+        lifecycleScope.launch {
+            viewModel.state.first { it.manga != null }
+            repeatOnLifecycle(Lifecycle.State.STARTED) { follower.run() }
+        }
+        readTogether.ended
+            .onEach { toast(MR.strings.together_ended) }
+            .launchIn(lifecycleScope)
     }
 
     private fun ReaderActivityBinding.setComposeOverlay(): Unit = composeOverlay.setComposeContent {
@@ -273,11 +304,16 @@ class ReaderActivity : BaseActivity() {
 
             ContentOverlay(state = state)
 
+            val room by readTogether.room.collectAsState()
+            room?.takeIf { !state.menuVisible }?.let {
+                ReadTogetherPill(room = it, modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding())
+            }
+
             AppBars(state = state)
         }
 
         val onDismissRequest = viewModel::closeDialog
-        when (state.dialog) {
+        when (val dialog = state.dialog) {
             is ReaderViewModel.Dialog.Loading -> {
                 AlertDialog(
                     onDismissRequest = {},
@@ -331,7 +367,67 @@ class ReaderActivity : BaseActivity() {
                     onSave = viewModel::saveImage,
                 )
             }
+            is ReaderViewModel.Dialog.ReadTogether -> {
+                val room by readTogether.room.collectAsState()
+                ReadTogetherSheet(
+                    room = room,
+                    error = readTogetherError,
+                    onDismissRequest = onDismissRequest,
+                    onShare = {
+                        val text = stringResource(MR.strings.together_share_text, it.manga.title, it.code)
+                        startActivity(
+                            Intent.createChooser(
+                                Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text),
+                                null,
+                            ),
+                        )
+                    },
+                    onStop = {
+                        readTogether.leave()
+                        onDismissRequest()
+                    },
+                )
+            }
+            is ReaderViewModel.Dialog.Finished -> {
+                FinishedDialog(
+                    finished = dialog.manga,
+                    onShare = { card ->
+                        lifecycleScope.launch {
+                            val uri = viewModel.saveFinishedCard(card.asAndroidBitmap())
+                            startActivity(uri.toShareIntent(this@ReaderActivity))
+                        }
+                    },
+                    onClose = onDismissRequest,
+                )
+            }
             null -> {}
+        }
+    }
+
+    /** Called when there's no chapter after the one that was read. */
+    fun onReachedEnd() = viewModel.onReachedEnd()
+
+    private fun openReadTogether() {
+        viewModel.openReadTogether()
+        if (readTogether.room.value != null) return
+        readTogetherError = null
+        val manga = viewModel.manga ?: return
+        val position = follower.position() ?: viewModel.state.value.currentChapter?.let {
+            RoomPosition(it.chapter.url, page = 0, offset = 0f)
+        } ?: return
+        lifecycleScope.launch {
+            readTogetherError = try {
+                readTogether.start(
+                    RoomManga(manga.source, viewModel.source?.name.orEmpty(), manga.url, manga.title),
+                    position,
+                )
+                null
+            } catch (e: CloudException.SignedOut) {
+                MR.strings.together_sign_in
+            } catch (e: IOException) {
+                logcat(LogPriority.WARN, e)
+                MR.strings.together_error_connection
+            }
         }
     }
 
@@ -340,6 +436,7 @@ class ReaderActivity : BaseActivity() {
      */
     override fun onDestroy() {
         super.onDestroy()
+        if (isFinishing) readTogether.leave()
         viewModel.state.value.viewer?.destroy()
         config = null
         menuToggleToast?.cancel()
@@ -411,8 +508,14 @@ class ReaderActivity : BaseActivity() {
      * Dispatches a key event. If the viewer doesn't handle it, call the default implementation.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        follower.onInput()
         val handled = viewModel.state.value.viewer?.handleKeyEvent(event) ?: false
         return handled || super.dispatchKeyEvent(event)
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        follower.onTouch(event)
+        return super.dispatchTouchEvent(event)
     }
 
     /**
@@ -471,6 +574,9 @@ class ReaderActivity : BaseActivity() {
             onClickTopAppBar = ::openMangaScreen,
             bookmarked = state.bookmarked,
             onToggleBookmarked = viewModel::toggleChapterBookmark,
+            onReadTogether = ::openReadTogether.takeIf {
+                graph.cloudConfig.offersReadTogether && state.manga?.isLocal() == false
+            },
             onOpenInWebView = ::openChapterInWebView.takeIf { isHttpSource },
             onOpenInBrowser = ::openChapterInBrowser.takeIf { isHttpSource },
             onShare = ::shareChapter.takeIf { isHttpSource },

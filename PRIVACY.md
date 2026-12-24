@@ -1,0 +1,36 @@
+# Privacy
+
+Without an account, what you read stays on your device. The app has no ads and no analytics.
+
+The app asks GitHub twice a day whether there's a new version. It sends nothing about you beyond what any request does,
+such as your IP address.
+
+Sources and trackers you use get requests from the app like any website does. They have their own policies.
+
+## With an account
+
+Accounts are kept in a Firebase project (Google). Whoever runs the project a build is connected to can reach what's
+stored there.
+
+| Stored | Who can see it |
+| --- | --- |
+| Email address, and a password that Firebase only keeps hashed | You |
+| Library, history, progress and download list | You |
+| Profile: photo or character, name, username, bio, likes, dislikes and what you choose to show of your reading | Friends and people you asked to be friends. Anyone signed in if you make it public |
+| Reading twin entry: the profile without username and what you're reading now | Anyone signed in, only while you've joined |
+| Messages | The two people in the conversation |
+| Friends and requests | The two people |
+| People you blocked | You |
+| Reports | Whoever runs the project |
+| Reading together: the manga, chapter and position | The two people, until either stops |
+
+Messages are not end-to-end encrypted.
+
+A photo you upload is cut to a small square on your device first, which also leaves out where and when it was taken.
+
+## Removing it
+
+- **More → Profile → Edit profile → Delete profile** removes the profile, username and twin entry.
+- Friendships end when either person removes the other.
+- To have the whole account removed, open an issue without your email address in it, and you'll be told how to reach the
+  person who runs the project.

@@ -44,13 +44,10 @@ class GetApplicationRelease(
             val newSemVer = newVersion.split(".").map { it.toInt() }
             val oldSemVer = oldVersion.split(".").map { it.toInt() }
 
-            oldSemVer.mapIndexed { index, i ->
-                if (newSemVer[index] > i) {
-                    return true
-                }
-            }
-
-            false
+            // The first part that differs decides, and a missing one counts as 0
+            (0..<maxOf(newSemVer.size, oldSemVer.size))
+                .map { (newSemVer.getOrElse(it) { 0 }).compareTo(oldSemVer.getOrElse(it) { 0 }) }
+                .firstOrNull { it != 0 } == 1
         }
     }
 

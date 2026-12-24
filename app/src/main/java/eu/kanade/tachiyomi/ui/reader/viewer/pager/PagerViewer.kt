@@ -257,6 +257,7 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
         } else if (transition is ChapterTransition.Next) {
             // No more chapters, show menu because the user is probably going to close the reader
             activity.showMenu()
+            activity.onReachedEnd()
         }
     }
 
@@ -311,6 +312,15 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
         } else {
             logcat { "Page $page not found in adapter" }
         }
+    }
+
+    override fun getPosition(): Pair<ReaderPage, Float>? =
+        (adapter.items.getOrNull(pager.currentItem) as? ReaderPage)?.let { it to 0f }
+
+    override fun follow(page: ReaderPage, offset: Float): Boolean {
+        if (page !in adapter.items) return false
+        if (getPosition()?.first != page) moveToPage(page)
+        return true
     }
 
     /**

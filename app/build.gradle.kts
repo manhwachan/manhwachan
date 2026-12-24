@@ -31,17 +31,28 @@ if (Config.includeTelemetry) {
 
 val keystorePropertiesFile = layout.settingsDirectory.file("keystore.properties").asFile
 
+// Where accounts are stored. Without these the app builds and works, only signing in is unavailable.
+val firebaseProperties = Properties().apply {
+    val file = layout.settingsDirectory.file("firebase.properties").asFile
+    if (file.exists()) FileInputStream(file).use { load(it) }
+}
+
 android {
     namespace = "eu.kanade.tachiyomi"
 
     defaultConfig {
-        applicationId = "app.mihon"
+        applicationId = "app.manhwachan"
 
+        // Mihon's, which its migrations depend on
         versionCode = 39
-        versionName = "0.21.3"
+        versionName = "1.0.0"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
+        buildConfigField("String", "FIREBASE_API_KEY", "\"${firebaseProperties.getProperty("apiKey", "")}\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${firebaseProperties.getProperty("projectId", "")}\"")
+        buildConfigField("String", "FIREBASE_DATABASE_URL", "\"${firebaseProperties.getProperty("databaseUrl", "")}\"")
+        buildConfigField("String", "GOOGLE_CLIENT_ID", "\"${firebaseProperties.getProperty("googleClientId", "")}\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -308,6 +319,11 @@ dependencies {
     implementation(libs.reorderable)
     implementation(libs.bundles.markdown)
     implementation(libs.materialKolor)
+
+    // Signing in with Google
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.playServices)
+    implementation(libs.googleId)
 
     // Logging
     implementation(libs.logcat)

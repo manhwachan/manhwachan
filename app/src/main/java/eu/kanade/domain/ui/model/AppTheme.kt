@@ -3,7 +3,25 @@ package eu.kanade.domain.ui.model
 import dev.icerock.moko.resources.StringResource
 import tachiyomi.i18n.MR
 
-enum class AppTheme(val titleRes: StringResource?) {
+/**
+ * @property seed the color that the whole theme is made from, if there is one.
+ */
+enum class AppTheme(val titleRes: StringResource?, val seed: Long? = null) {
+    // The colors of the logo
+    MANHWA_CHAN(MR.strings.app_name),
+
+    CORAL(MR.strings.theme_coral, seed = 0xFFF97569),
+    BLACK(MR.strings.theme_black, seed = 0xFF141318),
+    WHITE(MR.strings.theme_white, seed = 0xFFFFFFFF),
+    OCEAN(MR.strings.theme_blue, seed = 0xFF3D7BF2),
+    ORANGE(MR.strings.theme_orange, seed = 0xFFFF9330),
+    PURPLE(MR.strings.theme_purple, seed = 0xFF7B57E0),
+    GREEN(MR.strings.theme_green, seed = 0xFF35B27A),
+    PINK(MR.strings.theme_pink, seed = 0xFFF48FB6),
+
+    // Made from the color in the preferences
+    CUSTOM(MR.strings.theme_custom),
+
     DEFAULT(MR.strings.label_default),
     MONET(MR.strings.theme_monet),
     CATPPUCCIN(MR.strings.theme_catppuccin),

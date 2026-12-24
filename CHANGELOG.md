@@ -12,6 +12,29 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+## [Manhwa Chan v1.0.0] - 2026-12-24
+The first version, made from Mihon v0.21.3. Everything below that is Mihon's own changelog, kept as its authors wrote it.
+
+### Added
+- Accounts with Google or an email address, optional and offered when the app is first opened
+- Library, history and reading progress saved to the account and kept the same on every device
+- List of downloads saved to the account, and downloaded again on a new device once it's online
+- Reading Recap of the past month, 3 months or year, with a picture to share
+- Card to share after finishing a manga that has ended
+- Read together with a friend, where both follow whoever scrolls
+- Profiles with your own photo or a character, color, shape, username, bio, likes and dislikes, private unless made public
+- Friends, friend requests and messages
+- Reading twin, for those who join
+- Blocking and reporting
+- Layouts: Mihon, Mangazone style, Webtoon style, and your own
+- Default theme in the bright colors of the logo, more color themes, and a theme from any color
+- Logo that follows the theme you pick, or keeps its own colors
+- New versions of the app download on Wi-Fi, with a notification when one is ready to install
+
+### Changed
+- Name, icon and application ID, so it installs next to Mihon
+- Links in About lead to this project, with thanks to Mihon and Tachiyomi
+
 ## [v0.21.3] - 2026-10-26
 ### Added
 - Add a Time Format setting to customize how times are displayed ([@MajorTanya](https://github.com/MajorTanya)) ([#4118](https://github.com/mihonapp/mihon/pull/4118))

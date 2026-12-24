@@ -1,74 +1,93 @@
 <div align="center">
 
-<a href="https://mihon.app">
-    <img src="./.github/assets/logo.png" alt="Mihon logo" title="Mihon logo" width="80"/>
-</a>
+<img src="./.github/assets/wordmark.png" alt="Manhwa Chan" width="520"/>
 
-# Mihon [App](#)
+### Manga is better with friends
+A manga, manhwa and webtoon reader for Android with an account, friends and a yearly recap.<br/>
+Built on [Mihon](https://github.com/mihonapp/mihon), and open source like it.
 
-### Full-featured reader
-Discover and read manga, webtoons, comics, and more – easier than ever on your Android device.
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-0877d2?labelColor=27303D)](./LICENSE)
+[![Based on Mihon v0.21.3](https://img.shields.io/badge/based%20on-Mihon%20v0.21.3-5B2EFF?labelColor=27303D)](https://github.com/mihonapp/mihon/releases/tag/v0.21.3)
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-1db98a?labelColor=27303D)
 
-[![Discord server](https://img.shields.io/discord/1195734228319617024.svg?label=&labelColor=6A7EC2&color=7389D8&logo=discord&logoColor=FFFFFF)](https://discord.gg/mihon)
-[![GitHub downloads](https://img.shields.io/github/downloads/mihonapp/mihon/total?label=downloads&labelColor=27303D&color=0D1117&logo=github&logoColor=FFFFFF&style=flat)](https://mihon.app/download)
+[Download](../../releases/latest) · [Changelog](./CHANGELOG.md) · [Set up your own server](./ACCOUNTS.md) · [Privacy](./PRIVACY.md)
 
-[![CI](https://img.shields.io/github/actions/workflow/status/mihonapp/mihon/build.yml?labelColor=27303D)](https://github.com/mihonapp/mihon/actions/workflows/build_push.yml)
-[![License: Apache-2.0](https://img.shields.io/github/license/mihonapp/mihon?labelColor=27303D&color=0877d2)](/LICENSE)
-[![Translation status](https://img.shields.io/weblate/progress/mihon?labelColor=27303D&color=946300)](https://hosted.weblate.org/engage/mihon/)
-
-## Download
-
-[![Mihon Stable](https://img.shields.io/github/release/mihonapp/mihon.svg?maxAge=3600&label=Stable&labelColor=06599d&color=043b69)](https://mihon.app/download)
-[![Mihon Beta](https://img.shields.io/github/v/release/mihonapp/mihon-preview.svg?maxAge=3600&label=Beta&labelColor=2c2c47&color=1c1c39)](https://mihon.app/download)
-
-*Requires Android 8.0 or higher.*
-
-## Features
-
-<div align="left">
-
-* Local reading of content.
-* A configurable reader with multiple viewers, reading directions and other settings.
-* Tracker support: [MangaBaka](https://mangabaka.org), [MyAnimeList](https://myanimelist.net/), [AniList](https://anilist.co/), [Kitsu](https://kitsu.app/), [MangaUpdates](https://mangaupdates.com), [Shikimori](https://shikimori.one), [Bangumi](https://bgm.tv/), and [Hikka](https://hikka.io/) support.
-* Categories to organize your library.
-* Light and dark themes.
-* Schedule updating your library for new chapters.
-* Create backups locally to read offline or to your desired cloud service.
-* Plus much more...
+<img src="./.github/assets/characters.png" alt="The twelve characters to choose from for a profile" width="800"/>
 
 </div>
 
-## Contributing
+## What Manhwa Chan adds
 
-[Code of conduct](./CODE_OF_CONDUCT.md) · [Contributing guide](./CONTRIBUTING.md)
+**Your library follows you**
+- Sign in with Google or an email address, or don't: reading and downloading work without an account.
+- Your library, history and reading progress are saved to your account and come back on any device.
+- Downloads are saved as a list, and fetched again when you're online on a new device.
 
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
+**Reading Recap**
+- Your past month, 3 months or year as a story of up to 16 cards: your first series, your biggest day, a quiz, trading
+  cards, your reading status, a time machine, your reading as a book, a receipt and more.
+- A card to share when you finish a manga that has ended.
 
-Before reporting a new issue, take a look at the [FAQ](https://mihon.app/docs/faq/general), the [changelog](https://mihon.app/changelogs/) and the already opened [issues](https://github.com/mihonapp/mihon/issues); if you got any questions, join our [Discord server](https://discord.gg/mihon).
+**Together**
+- Read together: two people on the same page, and when one scrolls, both do.
+- Profiles with your own photo or a character to customize, a username, a bio and a map of your reading days. They're private by default,
+  and you choose what they show.
+- Friends, with what they're reading if they share it, and messages.
+- Reading twin: finds the reader whose taste is closest to yours, says who it is, and lets you say hi. Only for those
+  who join.
+- Block and report on every person.
 
+**Looks**
+- Mihon's own layout by default, a Mangazone style, a Webtoon style, or one you put together yourself.
+- Bright by default, in the colors of the logo, light or dark. More color themes, and one made from any color you pick.
+- The logo in the app takes on your colors, unless you'd rather it didn't.
 
-### Repositories
+Everything Mihon does is still here: extensions, trackers, the configurable reader, categories, scheduled updates and
+backups.
 
-[![mihonapp/website - GitHub](https://github-stats-extended.vercel.app/api/pin/?username=mihonapp&repo=website&bg_color=161B22&text_color=c9d1d9&title_color=0877d2&icon_color=0877d2&border_radius=8&hide_border=true&description_lines_count=2)](https://github.com/mihonapp/website/)
-[![mihonapp/bitmap.kt - GitHub](https://github-stats-extended.vercel.app/api/pin/?username=mihonapp&repo=bitmap.kt&bg_color=161B22&text_color=c9d1d9&title_color=0877d2&icon_color=0877d2&border_radius=8&hide_border=true&description_lines_count=2)](https://github.com/mihonapp/bitmap.kt/)
+## Download
 
-### Credits
+Get the APK from [Releases](../../releases/latest). It installs next to Mihon and doesn't touch it.
+New versions download themselves on Wi-Fi, and a notification tells you when one is ready to install. To bring your library
+over, create a backup in Mihon and restore it under **More → Data and storage**.
 
-Thank you to all the people who have contributed!
+## Build it yourself
 
-<a href="https://github.com/mihonapp/mihon/graphs/contributors">
-    <img src="https://contrib.rocks/image?repo=mihonapp/mihon" alt="Mihon app contributors" title="Mihon app contributors" width="800"/>
-</a>
+You need JDK 21 and the Android SDK.
 
-### Disclaimer
+```
+./gradlew :app:assembleDebug
+```
 
-The developer(s) of this application does not have any affiliation with the content providers available, and this application hosts zero content.
+The app builds and works as it is. Accounts and everything social need a free Firebase project of your own:
+[ACCOUNTS.md](./ACCOUNTS.md) has the steps. The rules that protect everyone's data are in
+[`firestore.rules`](./firestore.rules) and [`database.rules.json`](./database.rules.json).
 
-### License
+## Thank you
+
+Manhwa Chan exists because other people gave their work away.
+
+- **[Mihon](https://github.com/mihonapp/mihon)** and [everyone who contributed to it](https://github.com/mihonapp/mihon/graphs/contributors).
+  Nearly all of this app is their code, and the idea of what a good reader is comes from them.
+- **[Tachiyomi](https://github.com/tachiyomiorg)**, started by Javier Tomás in 2015, which Mihon continues.
+
+If you like the reader, [support Mihon](https://mihon.app). Please don't bring problems with Manhwa Chan to them: this is a
+separate project they have nothing to do with. Open an [issue here](../../issues) instead.
+
+The recap is inspired by Spotify Wrapped, and two of the layouts by the Mangazone and Webtoon apps. Manhwa Chan isn't
+connected to any of them.
+
+## Disclaimer
+
+The developers of this application have no affiliation with the content providers available, and this application hosts
+zero content.
+
+## License
 
 <pre>
 Copyright © 2015 Javier Tomás
 Copyright © 2024 Mihon Open Source Project
+Copyright © 2026 Manhwa Chan contributors
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
@@ -82,5 +101,3 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 </pre>
-
-</div>

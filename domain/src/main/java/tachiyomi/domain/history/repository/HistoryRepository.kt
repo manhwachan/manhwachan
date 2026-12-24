@@ -4,6 +4,8 @@ import kotlinx.coroutines.flow.Flow
 import tachiyomi.domain.history.model.History
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.HistoryWithRelations
+import tachiyomi.domain.history.model.ReadChapter
+import kotlin.time.Instant
 
 interface HistoryRepository {
 
@@ -12,6 +14,9 @@ interface HistoryRepository {
     suspend fun getLastHistory(): HistoryWithRelations?
 
     suspend fun getTotalReadDuration(): Long
+
+    /** Chapters last read at or after [since], in no particular order. */
+    suspend fun getReadSince(since: Instant): List<ReadChapter>
 
     suspend fun getHistoryByMangaId(mangaId: Long): List<History>
 

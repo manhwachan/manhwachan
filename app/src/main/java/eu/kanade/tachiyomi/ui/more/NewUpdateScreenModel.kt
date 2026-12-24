@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.ui.more
 
 import android.content.Context
-import android.content.Intent
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -13,14 +12,8 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import eu.kanade.domain.base.BasePreferences
-import eu.kanade.tachiyomi.extension.util.ExtensionInstaller
-import eu.kanade.tachiyomi.network.GET
-import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.data.updater.AppUpdateStore
 import eu.kanade.tachiyomi.network.ProgressListener
-import eu.kanade.tachiyomi.network.awaitSuccess
-import eu.kanade.tachiyomi.network.newCachelessCallWithProgress
-import eu.kanade.tachiyomi.util.storage.getUriCompat
-import eu.kanade.tachiyomi.util.storage.saveTo
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,19 +24,23 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
-import java.io.File
 
 @AssistedInject
 class NewUpdateScreenModel(
     @Assisted changelogInfo: String,
     @Assisted private val downloadLink: String,
     private val context: Context,
-    private val network: NetworkHelper,
+    private val store: AppUpdateStore,
     private val preferences: BasePreferences,
 ) : ViewModel() {
 
     val state: StateFlow<NewUpdateScreenModel.State>
-        field = MutableStateFlow<NewUpdateScreenModel.State>(State(changelogInfo = changelogInfo))
+        field = MutableStateFlow<NewUpdateScreenModel.State>(
+            State(
+                changelogInfo = changelogInfo,
+                stage = if (store.isReady(downloadLink)) Stage.Downloaded else Stage.Available,
+            ),
+        )
 
     @AssistedFactory
     @ManualViewModelAssistedFactoryKey
@@ -51,9 +48,6 @@ class NewUpdateScreenModel(
     interface Factory : ManualViewModelAssistedFactory {
         fun create(changelogInfo: String, downloadLink: String): NewUpdateScreenModel
     }
-
-    private val apkFile: File
-        get() = File(context.externalCacheDir, "update.apk")
 
     private var downloadJob: Job? = null
 
@@ -69,7 +63,6 @@ class NewUpdateScreenModel(
                 throw e
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e)
-                apkFile.delete()
                 state.update { it.copy(stage = Stage.Failed) }
             }
         }
@@ -94,8 +87,7 @@ class NewUpdateScreenModel(
             }
         }
 
-        val response = network.client.newCachelessCallWithProgress(GET(downloadLink), progressListener).awaitSuccess()
-        response.body.source().saveTo(apkFile)
+        store.download(downloadLink, progressListener)
     }
 
     fun skipUpdate(versionName: String) {
@@ -103,13 +95,7 @@ class NewUpdateScreenModel(
         preferences.skippedAppUpdate.set(versionName)
     }
 
-    fun installUpdate() {
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(apkFile.getUriCompat(context), ExtensionInstaller.APK_MIME)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION
-        }
-        context.startActivity(intent)
-    }
+    fun installUpdate() = context.startActivity(store.installIntent())
 
     @Immutable
     data class State(

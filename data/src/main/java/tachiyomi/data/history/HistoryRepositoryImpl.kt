@@ -15,7 +15,10 @@ import tachiyomi.data.subscribeToList
 import tachiyomi.domain.history.model.History
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.HistoryWithRelations
+import tachiyomi.domain.history.model.ReadChapter
 import tachiyomi.domain.history.repository.HistoryRepository
+import tachiyomi.domain.manga.model.MangaCover
+import kotlin.time.Instant
 
 @Inject
 @SingleIn(AppScope::class)
@@ -40,6 +43,30 @@ class HistoryRepositoryImpl(
         return database.historyQueries
             .getReadDuration()
             .awaitAsOne()
+    }
+
+    override suspend fun getReadSince(since: Instant): List<ReadChapter> {
+        return database.historyQueries
+            .getReadSince(since) {
+                    mangaId,
+                    title,
+                    genres,
+                    thumbnailUrl,
+                    sourceId,
+                    favorite,
+                    coverLastModified,
+                    readAt,
+                    readDuration,
+                ->
+                ReadChapter(
+                    title = title,
+                    genres = genres.orEmpty(),
+                    cover = MangaCover(mangaId, sourceId, favorite, thumbnailUrl, coverLastModified),
+                    readAt = readAt!!,
+                    readDuration = readDuration,
+                )
+            }
+            .awaitAsList()
     }
 
     override suspend fun getHistoryByMangaId(mangaId: Long): List<History> {

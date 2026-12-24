@@ -21,8 +21,11 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallExtendedFloatingActionButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -42,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastMap
@@ -55,6 +59,7 @@ import eu.kanade.presentation.manga.components.MangaChapterListItem
 import eu.kanade.presentation.manga.components.MangaInfoBox
 import eu.kanade.presentation.manga.components.MangaToolbar
 import eu.kanade.presentation.manga.components.MissingChapterCountListItem
+import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.data.download.model.Download
 import eu.kanade.tachiyomi.source.getNameForMangaInfo
@@ -324,21 +329,11 @@ private fun MangaScreenSmallImpl(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             val isFABVisible = state.hasUnreadChapters && !isAnySelected
-            SmallExtendedFloatingActionButton(
-                text = {
-                    Text(
-                        text = stringResource(
-                            if (state.hasReadChapters) MR.strings.action_resume else MR.strings.action_start,
-                        ),
-                    )
-                },
-                icon = { Icon(imageVector = MaterialSymbols.RoundedFilled.PlayArrow, contentDescription = null) },
+            ReadButton(
+                hasStarted = state.hasReadChapters,
+                isVisible = isFABVisible,
+                isExpanded = chapterListState.shouldExpandFAB(),
                 onClick = onContinueReading,
-                expanded = chapterListState.shouldExpandFAB(),
-                modifier = Modifier.animateFloatingActionButton(
-                    visible = isFABVisible,
-                    alignment = Alignment.BottomEnd,
-                ),
             )
         },
     ) { contentPadding ->
@@ -554,21 +549,11 @@ fun MangaScreenLargeImpl(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         floatingActionButton = {
             val isFABVisible = state.hasUnreadChapters && !isAnySelected
-            SmallExtendedFloatingActionButton(
-                text = {
-                    Text(
-                        text = stringResource(
-                            if (state.hasReadChapters) MR.strings.action_resume else MR.strings.action_start,
-                        ),
-                    )
-                },
-                icon = { Icon(imageVector = MaterialSymbols.RoundedFilled.PlayArrow, contentDescription = null) },
+            ReadButton(
+                hasStarted = state.hasReadChapters,
+                isVisible = isFABVisible,
+                isExpanded = chapterListState.shouldExpandFAB(),
                 onClick = onContinueReading,
-                expanded = chapterListState.shouldExpandFAB(),
-                modifier = Modifier.animateFloatingActionButton(
-                    visible = isFABVisible,
-                    alignment = Alignment.BottomEnd,
-                ),
             )
         },
     ) { contentPadding ->
@@ -805,4 +790,24 @@ private fun onChapterItemClick(
         isAnyChapterSelected -> onToggleSelection(true)
         else -> onChapterClicked(chapterItem.chapter)
     }
+}
+
+@Composable
+private fun ReadButton(hasStarted: Boolean, isVisible: Boolean, isExpanded: Boolean, onClick: () -> Unit) {
+    val isWide = LocalAppLayout.current.wideReadButton
+    val modifier = Modifier.animateFloatingActionButton(visible = isVisible, alignment = Alignment.BottomEnd)
+    SmallExtendedFloatingActionButton(
+        text = { Text(text = stringResource(if (hasStarted) MR.strings.action_resume else MR.strings.action_start)) },
+        icon = { Icon(imageVector = MaterialSymbols.RoundedFilled.PlayArrow, contentDescription = null) },
+        onClick = onClick,
+        expanded = isExpanded || isWide,
+        // The space at the end comes from the page, so this leaves as much at the start
+        modifier = if (isWide) Modifier.padding(start = 32.dp).fillMaxWidth().then(modifier) else modifier,
+        shape = if (isWide) CircleShape else FloatingActionButtonDefaults.smallExtendedFabShape,
+        containerColor = if (isWide) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            FloatingActionButtonDefaults.containerColor
+        },
+    )
 }

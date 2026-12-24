@@ -11,7 +11,12 @@ build
 
 # Configuration files
 keystore.properties
+firebase.properties
 local.properties
 
 # macOS specific files
 .DS_Store
+
+# Signing keys
+*.jks
+*.keystore

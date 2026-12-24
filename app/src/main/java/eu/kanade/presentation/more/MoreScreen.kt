@@ -8,16 +8,24 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.tachiyomi.ui.more.DownloadQueueState
+import mihon.feature.sync.AccountStatus
+import mihon.feature.sync.syncStatusText
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
 import mihon.icons.materialsymbols.automirroredrounded.Label
 import mihon.icons.materialsymbols.rounded.CloudOff
 import mihon.icons.materialsymbols.rounded.Download
+import mihon.icons.materialsymbols.rounded.Edit
 import mihon.icons.materialsymbols.rounded.Eyeglasses2
+import mihon.icons.materialsymbols.rounded.Favorite
+import mihon.icons.materialsymbols.rounded.Group
 import mihon.icons.materialsymbols.rounded.Info
+import mihon.icons.materialsymbols.rounded.LocalLibrary
+import mihon.icons.materialsymbols.rounded.Person
 import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.Storage
+import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import mihon.icons.materialsymbols.roundedfilled.VolunteerActivism
 import tachiyomi.core.common.Constants
 import tachiyomi.i18n.MR
@@ -28,6 +36,11 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 fun MoreScreen(
+    accountStatus: AccountStatus,
+    onClickAccount: () -> Unit,
+    onClickProfile: () -> Unit,
+    onClickFriends: () -> Unit,
+    onClickTwin: () -> Unit,
     downloadQueueStateProvider: () -> DownloadQueueState,
     downloadedOnly: Boolean,
     onDownloadedOnlyChange: (Boolean) -> Unit,
@@ -35,6 +48,8 @@ fun MoreScreen(
     onIncognitoModeChange: (Boolean) -> Unit,
     onClickDownloadQueue: () -> Unit,
     onClickCategories: () -> Unit,
+    onClickRecap: () -> Unit,
+    onClickReadTogether: () -> Unit,
     onClickStats: () -> Unit,
     onClickDataAndStorage: () -> Unit,
     onClickSettings: () -> Unit,
@@ -50,6 +65,46 @@ fun MoreScreen(
                     iconPadding = PaddingValues(vertical = 32.dp),
                 )
             }
+            item {
+                TextPreferenceWidget(
+                    title = accountStatus.email.ifEmpty { stringResource(MR.strings.account_card_title) },
+                    subtitle = if (accountStatus.isSignedIn) {
+                        syncStatusText(accountStatus)
+                    } else {
+                        stringResource(MR.strings.account_card_summary)
+                    },
+                    icon = MaterialSymbols.Rounded.Person,
+                    onPreferenceClick = onClickAccount,
+                )
+            }
+
+            item {
+                TextPreferenceWidget(
+                    title = stringResource(MR.strings.label_profile),
+                    subtitle = stringResource(MR.strings.social_profile_summary),
+                    icon = MaterialSymbols.Rounded.Edit,
+                    onPreferenceClick = onClickProfile,
+                )
+            }
+            item {
+                TextPreferenceWidget(
+                    title = stringResource(MR.strings.label_friends),
+                    subtitle = stringResource(MR.strings.social_friends_summary),
+                    icon = MaterialSymbols.Rounded.Group,
+                    onPreferenceClick = onClickFriends,
+                )
+            }
+            item {
+                TextPreferenceWidget(
+                    title = stringResource(MR.strings.label_twin),
+                    subtitle = stringResource(MR.strings.social_twin_card_summary),
+                    icon = MaterialSymbols.Rounded.Favorite,
+                    onPreferenceClick = onClickTwin,
+                )
+            }
+
+            item { HorizontalDivider() }
+
             item {
                 SwitchPreferenceWidget(
                     title = stringResource(MR.strings.label_downloaded_only),
@@ -105,6 +160,22 @@ fun MoreScreen(
                     title = stringResource(MR.strings.categories),
                     icon = MaterialSymbols.AutoMirroredRounded.Label,
                     onPreferenceClick = onClickCategories,
+                )
+            }
+            item {
+                TextPreferenceWidget(
+                    title = stringResource(MR.strings.label_recap),
+                    subtitle = stringResource(MR.strings.recap_summary),
+                    icon = MaterialSymbols.RoundedFilled.PlayArrow,
+                    onPreferenceClick = onClickRecap,
+                )
+            }
+            item {
+                TextPreferenceWidget(
+                    title = stringResource(MR.strings.label_read_together),
+                    subtitle = stringResource(MR.strings.together_card_summary),
+                    icon = MaterialSymbols.Rounded.LocalLibrary,
+                    onPreferenceClick = onClickReadTogether,
                 )
             }
             item {

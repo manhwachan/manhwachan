@@ -43,6 +43,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -51,6 +52,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import eu.kanade.presentation.theme.HeaderSheet
+import eu.kanade.presentation.theme.LocalHeaderColor
+import eu.kanade.presentation.theme.header
 import kotlinx.coroutines.flow.drop
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
@@ -120,6 +124,7 @@ fun AppBar(
 
     modifier: Modifier = Modifier,
     backgroundColor: Color? = null,
+    contentColor: Color? = null,
     // Up button
     navigateUp: (() -> Unit)? = null,
     navigationIcon: ImageVector? = null,
@@ -131,8 +136,10 @@ fun AppBar(
 
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
+    val headerColor = LocalHeaderColor.current
+    val hasHeader = headerColor.isSpecified && backgroundColor == null
     Column(
-        modifier = modifier,
+        modifier = if (hasHeader) modifier.header(headerColor) else modifier,
     ) {
         TopAppBar(
             navigationIcon = {
@@ -153,13 +160,27 @@ fun AppBar(
             },
             title = titleContent,
             actions = actions,
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = backgroundColor ?: MaterialTheme.colorScheme.surfaceColorAtElevation(
-                    elevation = if (isActionMode) 3.dp else 0.dp,
-                ),
-            ),
+            colors = if (hasHeader) {
+                TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    actionIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            } else {
+                TopAppBarDefaults.topAppBarColors(
+                    containerColor = backgroundColor ?: MaterialTheme.colorScheme.surfaceColorAtElevation(
+                        elevation = if (isActionMode) 3.dp else 0.dp,
+                    ),
+                    navigationIconContentColor = contentColor ?: Color.Unspecified,
+                    titleContentColor = contentColor ?: Color.Unspecified,
+                    actionIconContentColor = contentColor ?: Color.Unspecified,
+                )
+            },
             scrollBehavior = scrollBehavior,
         )
+        if (hasHeader) HeaderSheet()
     }
 }
 
@@ -316,6 +337,12 @@ fun SearchToolbar(
                 focusManager.moveFocus(FocusDirection.Next)
             }
 
+            val hasHeader = LocalHeaderColor.current.isSpecified
+            val searchTextColor = if (hasHeader) {
+                MaterialTheme.colorScheme.onPrimaryContainer
+            } else {
+                MaterialTheme.colorScheme.onBackground
+            }
             BasicTextField(
                 state = searchFieldState,
                 modifier = Modifier
@@ -325,14 +352,14 @@ fun SearchToolbar(
                     .showSoftKeyboard(remember { searchQuery.isEmpty() })
                     .clearFocusOnSoftKeyboardHide(),
                 textStyle = MaterialTheme.typography.titleMedium.copy(
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = searchTextColor,
                     fontWeight = FontWeight.Normal,
                     fontSize = 18.sp,
                 ),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 onKeyboardAction = { searchAndClearFocus() },
                 lineLimits = TextFieldLineLimits.SingleLine,
-                cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
+                cursorBrush = SolidColor(searchTextColor),
                 interactionSource = interactionSource,
                 decorator = TextFieldDefaults.decorator(
                     state = searchFieldState,
@@ -343,6 +370,7 @@ fun SearchToolbar(
                     placeholder = {
                         Text(
                             modifier = Modifier.secondaryItemAlpha(),
+                            color = if (hasHeader) searchTextColor else Color.Unspecified,
                             text = (placeholderText ?: stringResource(MR.strings.action_search_hint)),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

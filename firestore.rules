@@ -1,0 +1,149 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function pair(a, b) { return a < b ? a + '_' + b : b + '_' + a; }
+    function friendship(other) { return /databases/$(database)/documents/friends/$(pair(me(), other)); }
+    function areFriends(other) {
+      return exists(friendship(other)) && get(friendship(other)).data.accepted;
+    }
+    // Asking someone to be friends lets them see who is asking
+    function letsMeIn(other) {
+      return exists(friendship(other))
+        && (get(friendship(other)).data.accepted || get(friendship(other)).data.requestedBy == other);
+    }
+    function blocks(who, whom) { return exists(/databases/$(database)/documents/users/$(who)/blocks/$(whom)); }
+    function isTwin(who) { return exists(/databases/$(database)/documents/twins/$(who)); }
+    function isText(value, max) { return value is string && value.size() <= max; }
+    function isTexts(value, count, max) {
+      return value is list && value.size() <= count && value.join('').size() <= count * max;
+    }
+
+    // Each account can only reach its own library
+    match /users/{userId}/{collection}/{document} {
+      allow read: if signedIn() && me() == userId;
+      allow write: if signedIn() && me() == userId
+        && collection in ['manga', 'downloads', 'settings', 'blocks'];
+    }
+
+    function isProfile(profile) {
+      return profile.keys().hasOnly(['handle', 'name', 'bio', 'likes', 'dislikes', 'avatar', 'photo', 'color', 'frame',
+          'public', 'twin', 'showGenres', 'showSeries', 'showStats', 'showReading',
+          'genres', 'tags', 'series', 'chapters', 'seriesCount', 'streak', 'days', 'reading', 'updatedAt'])
+        && isText(profile.name, 30) && profile.name.size() > 0
+        && isText(profile.handle, 20)
+        && isText(profile.bio, 160)
+        && isText(profile.likes, 140)
+        && isText(profile.dislikes, 140)
+        && isText(profile.avatar, 20)
+        && isText(profile.get('photo', ''), 16000)
+        && profile.color is int && profile.frame is int
+        && profile.public is bool && profile.twin is bool
+        && isTexts(profile.genres, 5, 60)
+        && isTexts(profile.tags, 5, 60)
+        && isTexts(profile.series, 5, 200)
+        && isText(profile.days, 112)
+        && isText(profile.reading, 200)
+        && profile.chapters is int && profile.seriesCount is int && profile.streak is int
+        && profile.updatedAt == request.time;
+    }
+
+    // Private unless its owner makes it public. Friends can see it either way.
+    match /profiles/{userId} {
+      allow get: if signedIn() && (me() == userId
+        || (!blocks(userId, me()) && (resource.data.public || letsMeIn(userId))));
+      allow create, update: if signedIn() && me() == userId
+        && isProfile(request.resource.data)
+        && getAfter(/databases/$(database)/documents/handles/$(request.resource.data.handle)).data.uid == userId;
+      allow delete: if signedIn() && me() == userId;
+    }
+
+    // What gives a profile its unique name
+    match /handles/{handle} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && handle.matches('^[a-z0-9_]{3,20}$')
+        && request.resource.data == {'uid': me()}
+        && getAfter(/databases/$(database)/documents/profiles/$(me())).data.handle == handle;
+      allow delete: if signedIn() && resource.data.uid == me();
+    }
+
+    // Being here is agreeing to be found by readers with the same taste
+    match /twins/{userId} {
+      allow get: if signedIn() && (me() == userId || !blocks(userId, me()));
+      allow list: if signedIn() && request.query.limit <= 50;
+      allow create, update: if signedIn() && me() == userId
+        && isProfile(request.resource.data) && request.resource.data.twin;
+      allow delete: if signedIn() && me() == userId;
+    }
+
+    match /friends/{id} {
+      function other(members) { return members[0] == me() ? members[1] : members[0]; }
+
+      allow read: if signedIn() && me() in resource.data.members;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['members', 'requestedBy', 'accepted', 'createdAt'])
+        && request.resource.data.members.size() == 2
+        && me() in request.resource.data.members
+        && request.resource.data.members[0] < request.resource.data.members[1]
+        && id == request.resource.data.members[0] + '_' + request.resource.data.members[1]
+        && request.resource.data.requestedBy == me()
+        && request.resource.data.accepted == false
+        && request.resource.data.createdAt == request.time
+        && !blocks(other(request.resource.data.members), me());
+      allow update: if signedIn()
+        && me() in resource.data.members
+        && resource.data.requestedBy != me()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accepted'])
+        && request.resource.data.accepted == true;
+      allow delete: if signedIn() && me() in resource.data.members;
+    }
+
+    match /chats/{chat} {
+      function members() { return chat.split('_'); }
+      function other() { return members()[0] == me() ? members()[1] : members()[0]; }
+
+      allow read: if signedIn() && me() in resource.data.members;
+      // Only along with the message that it shows
+      allow create, update: if signedIn()
+        && me() in members()
+        && request.resource.data.keys().hasOnly(['members', 'last', 'lastFrom', 'lastId', 'updatedAt'])
+        && request.resource.data.members == members()
+        && request.resource.data.lastFrom == me()
+        && request.resource.data.updatedAt == request.time
+        && !exists(/databases/$(database)/documents/chats/$(chat)/messages/$(request.resource.data.lastId))
+        && getAfter(/databases/$(database)/documents/chats/$(chat)/messages/$(request.resource.data.lastId))
+          .data.text == request.resource.data.last;
+
+      match /messages/{message} {
+        allow read: if signedIn() && me() in members();
+        // Friends can write as much as they like. Twins can say hi once, in the message named after them.
+        allow create: if signedIn()
+          && members().size() == 2
+          && members()[0] < members()[1]
+          && me() in members()
+          && request.resource.data.keys().hasOnly(['from', 'text', 'createdAt'])
+          && request.resource.data.from == me()
+          && isText(request.resource.data.text, 200) && request.resource.data.text.size() > 0
+          && request.resource.data.createdAt == request.time
+          && getAfter(/databases/$(database)/documents/chats/$(chat)).data.lastId == message
+          && !blocks(other(), me()) && !blocks(me(), other())
+          && (areFriends(other()) || (message == me() && isTwin(me()) && isTwin(other())));
+      }
+    }
+
+    // Only read in the Firebase console
+    match /reports/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['from', 'about', 'reason', 'text', 'createdAt'])
+        && request.resource.data.from == me()
+        && isText(request.resource.data.about, 128)
+        && id == me() + '_' + request.resource.data.about
+        && request.resource.data.reason in ['SPAM', 'RUDE', 'INAPPROPRIATE', 'OTHER']
+        && isText(request.resource.data.text, 500)
+        && request.resource.data.createdAt == request.time;
+    }
+  }
+}

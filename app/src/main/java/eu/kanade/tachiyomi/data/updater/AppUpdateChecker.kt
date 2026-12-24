@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.util.system.isFossBuildType
 import eu.kanade.tachiyomi.util.system.isNightlyBuildType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import tachiyomi.core.common.Constants
 import tachiyomi.domain.release.interactor.GetApplicationRelease
 
 @Inject
@@ -36,13 +37,7 @@ class AppUpdateChecker(
     }
 }
 
-val GITHUB_REPO: String by lazy {
-    if (isNightlyBuildType) {
-        "mihonapp/mihon-preview"
-    } else {
-        "mihonapp/mihon"
-    }
-}
+const val GITHUB_REPO = Constants.GITHUB_REPO
 
 val RELEASE_TAG: String by lazy {
     if (isNightlyBuildType) {

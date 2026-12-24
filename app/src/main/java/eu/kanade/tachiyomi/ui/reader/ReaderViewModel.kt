@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.reader
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.annotation.IntRange
 import androidx.compose.runtime.Immutable
@@ -36,6 +37,7 @@ import eu.kanade.tachiyomi.data.saver.ImageSaver
 import eu.kanade.tachiyomi.data.saver.Location
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.Page
+import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.reader.loader.ChapterLoader
 import eu.kanade.tachiyomi.ui.reader.loader.DownloadPageLoader
@@ -78,6 +80,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
+import mihon.domain.source.interactor.UpdateMangaFromRemote
+import mihon.feature.recap.FinishedManga
+import mihon.feature.recap.finishedManga
 import tachiyomi.core.common.preference.toggle
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
@@ -89,12 +94,16 @@ import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.history.interactor.GetNextChapters
 import tachiyomi.domain.history.interactor.UpsertHistory
 import tachiyomi.domain.history.model.HistoryUpdate
+import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.source.local.image.LocalCoverManager
 import tachiyomi.source.local.isLocal
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -120,12 +129,14 @@ class ReaderViewModel(
     private val getChaptersByMangaId: GetChaptersByMangaId,
     private val getNextChapters: GetNextChapters,
     private val upsertHistory: UpsertHistory,
+    private val historyRepository: HistoryRepository,
     private val updateChapter: UpdateChapter,
     private val setMangaViewerFlags: SetMangaViewerFlags,
     private val getIncognitoState: GetIncognitoState,
     private val libraryPreferences: LibraryPreferences,
     private val coverManager: LocalCoverManager,
     private val updateManga: UpdateManga,
+    private val updateMangaFromRemote: UpdateMangaFromRemote,
     private val coverCache: CoverCache,
     private val chapterCache: ChapterCache,
     private val downloadCache: DownloadCache,
@@ -297,6 +308,8 @@ class ReaderViewModel(
     }
 
     private var incognitoMode: Boolean = false
+
+    private var hasCelebrated = false
     private val downloadAheadAmount = downloadPreferences.autoDownloadWhileReading.get()
 
     init {
@@ -454,6 +467,37 @@ class ReaderViewModel(
             logcat(LogPriority.ERROR, e)
         } finally {
             mutableState.update { it.copy(isLoadingAdjacentChapter = false) }
+        }
+    }
+
+    /**
+     * Sets the chapter with [url] as active, also when it's filtered out or not known yet. Returns false if it can't be.
+     */
+    suspend fun loadChapter(url: String): Boolean = withContext(Dispatchers.IO) {
+        val loader = loader ?: return@withContext false
+        val manga = manga ?: return@withContext false
+        if (state.value.currentChapter?.chapter?.url == url) return@withContext true
+        try {
+            val chapter = chapterList.find { it.chapter.url == url } ?: run {
+                val found = getUnfilteredChapterList().find { it.url == url } ?: run {
+                    updateMangaFromRemote(manga, fetchChapters = true)
+                    unfilteredChapterList = null
+                    getUnfilteredChapterList().find { it.url == url }
+                }
+                val new = ReaderChapter(found ?: return@withContext false)
+                val sort = getChapterSort(manga, sortDescending = false)
+                chapterList = (chapterList + new).sortedWith { a, b -> sort(a.chapter, b.chapter) }
+                new
+            }
+            updateHistory()
+            restartReadTimer()
+            loadChapter(loader, chapter)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e)
+            false
         }
     }
 
@@ -940,6 +984,48 @@ class ReaderViewModel(
         mutableState.update { it.copy(dialog = Dialog.Settings) }
     }
 
+    fun openReadTogether() {
+        mutableState.update { it.copy(dialog = Dialog.ReadTogether) }
+    }
+
+    /** Celebrates once if the manga has ended and every chapter of it was read, up to the current one. */
+    fun onReachedEnd() {
+        val manga = manga ?: return
+        val current = state.value.currentChapter?.chapter ?: return
+        val hasEnded = manga.status == SManga.COMPLETED.toLong() ||
+            manga.status == SManga.PUBLISHING_FINISHED.toLong()
+        if (hasCelebrated || incognitoMode || !hasEnded) return
+        viewModelScope.launch {
+            // So the last chapter counts too
+            updateHistory()
+            // Several groups can have translated the same chapter, of which one is enough
+            val chapters = getChaptersByMangaId.await(manga.id, applyScanlatorFilter = false)
+                .groupBy { it.chapterNumber }
+                .values
+            if (chapters.any { same -> same.none { it.read || it.id == current.id } }) return@launch
+            val reads = historyRepository.getHistoryByMangaId(manga.id)
+                .mapNotNull { history -> history.readAt?.let { it to history.readDuration.coerceAtLeast(0) } }
+            val zone = ZoneId.systemDefault()
+            val finished = finishedManga(
+                manga.title,
+                manga.asMangaCover(),
+                chapters.size,
+                reads,
+                LocalDate.now(zone),
+                zone,
+            )
+            if (hasCelebrated) return@launch
+            hasCelebrated = true
+            mutableState.update { it.copy(dialog = Dialog.Finished(finished)) }
+        }
+    }
+
+    suspend fun saveFinishedCard(card: Bitmap): Uri = withContext(Dispatchers.IO) {
+        // What's drawn on the graphics card can't be read directly
+        val bitmap = card.copy(Bitmap.Config.ARGB_8888, false)
+        imageSaver.save(Image.Cover(bitmap, "finished-manga", Location.Cache))
+    }
+
     fun closeDialog() {
         mutableState.update { it.copy(dialog = null) }
     }
@@ -1131,7 +1217,9 @@ class ReaderViewModel(
         data object Settings : Dialog
         data object ReadingModeSelect : Dialog
         data object OrientationModeSelect : Dialog
+        data object ReadTogether : Dialog
         data class PageActions(val page: ReaderPage) : Dialog
+        data class Finished(val manga: FinishedManga) : Dialog
     }
 
     sealed interface Event {

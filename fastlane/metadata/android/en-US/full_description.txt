@@ -4,6 +4,11 @@ Features:
 * Sync your reading progress automatically with popular services like MangaBaka, MyAnimeList, AniList, Kitsu, and more.
 * Download chapters for offline reading and easily back up your entire library and settings for safe keeping or device migration.
 * Enjoy a beautiful Material You interface with full theme customization, including a strict True Dark mode.
+* Sign in to keep your library and history on every device, or read without an account.
+* Look back at your month, 3 months or year in the Reading Recap.
+* Read together, add friends, make a profile and find your reading twin.
 * And much more...
 
 The developer of this application does not have any affiliation with the content providers available, and this application hosts zero content.
+
+Built on Mihon, open source under the Apache License 2.0.
