@@ -26,8 +26,9 @@ suspend fun chooseGoogleAccount(activity: Activity, clientId: String): String? {
         val credential = CredentialManager.create(activity).getCredential(activity, request).credential
         GoogleIdTokenCredential.createFrom(credential.data).idToken
     } catch (e: GetCredentialCancellationException) {
-        // Also what a build that isn't registered with the project gets
         logcat("GoogleSignIn", LogPriority.WARN) { "Cancelled: ${e.asLog()}" }
+        // Google says this too when it refuses, such as for a build that isn't registered with the project
+        if (e.message.orEmpty().startsWith("[16]")) throw GoogleSignInException(MR.strings.account_error_google, e)
         null
     } catch (e: NoCredentialException) {
         throw GoogleSignInException(MR.strings.account_error_no_google, e)

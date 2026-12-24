@@ -114,7 +114,6 @@ import tachiyomi.domain.release.model.Release
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.util.collectAsState
-import java.io.IOException
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
@@ -557,7 +556,10 @@ class MainActivity : BaseActivity() {
                 ) {
                     navigator.push(result.release.toScreen())
                 }
-            } catch (e: IOException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // GitHub also answers with an error when it's asked too often
                 logcat(LogPriority.WARN, e)
             }
         }

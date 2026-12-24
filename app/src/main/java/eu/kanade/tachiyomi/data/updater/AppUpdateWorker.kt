@@ -15,6 +15,7 @@ import dev.zacsweers.metro.Inject
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.network.ProgressListener
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.util.system.notify
@@ -57,6 +58,10 @@ class AppUpdateWorker(private val context: Context, workerParams: WorkerParamete
         } catch (e: IOException) {
             logcat(LogPriority.WARN, e) { "Couldn't look for an update" }
             if (runAttemptCount < MAX_RETRIES) Result.retry() else Result.failure()
+        } catch (e: HttpException) {
+            // Asking again soon wouldn't help, so this waits for the next time
+            logcat(LogPriority.WARN, e) { "GitHub didn't tell the latest version" }
+            Result.failure()
         }
     }
 
