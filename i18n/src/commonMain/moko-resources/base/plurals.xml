@@ -1,5 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <plurals name="widget_streak_days">
+        <item quantity="one">day in a row</item>
+        <item quantity="other">days in a row</item>
+    </plurals>
+    <plurals name="widget_week_chapters">
+        <item quantity="one">%1$d chapter this week</item>
+        <item quantity="other">%1$d chapters this week</item>
+    </plurals>
+    <plurals name="restore_point_manga">
+        <item quantity="one">%d manga in the library</item>
+        <item quantity="other">%d manga in the library</item>
+    </plurals>
+
+    <plurals name="account_redownload_text">
+        <item quantity="one">Your account has %d chapter you had downloaded on another device. Install the extension it came from, and it downloads by itself.</item>
+        <item quantity="other">Your account has %d chapters you had downloaded on another device. Install the extensions they came from, and they download by themselves.</item>
+    </plurals>
+
     <plurals name="lock_after_mins">
         <item quantity="one">After %1$s minute</item>
         <item quantity="other">After %1$s minutes</item>

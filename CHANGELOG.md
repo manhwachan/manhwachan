@@ -12,6 +12,16 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+## [Manhwa Chan v1.0.1.5] - 2026-12-25
+### Added
+- A side menu with your account, profile, friends, reading twin, read together, recap, colors and layout, opened from the top left of Library, Updates, History and Browse
+- Add from another backup: combines a backup from Mihon, another phone or a friend with your library
+- Three home screen widgets: Continue reading, Read next with a different manga from your library every day, and Reading streak
+- Restore points: dated copies of your library, to go back to after deleting something by mistake
+
+### Changed
+- Signing in on a new device now asks before downloading your chapters again
+
 ## [Manhwa Chan v1.0.1] - 2026-12-24
 ### Changed
 - Donation links are now a thank you to Mihon, under About

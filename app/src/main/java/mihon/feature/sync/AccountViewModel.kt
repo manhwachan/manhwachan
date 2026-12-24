@@ -120,6 +120,7 @@ class AccountViewModel(
         viewModelScope.launch {
             SyncWorker.stop(context)
             accountManager.signOut()
+            preferences.offerRedownload.set(0)
             _events.send(AccountEvent.Message(MR.strings.logout_success))
         }
     }
@@ -132,10 +133,19 @@ class AccountViewModel(
         startSyncing()
     }
 
+    fun answerRedownload(download: Boolean) {
+        preferences.offerRedownload.set(0)
+        if (download) viewModelScope.launch { startRedownload() }
+    }
+
+    private suspend fun startRedownload() {
+        syncManager.requestAllDownloads()
+        RedownloadWorker.start(context, downloadPreferences.downloadOnlyOverWifi.get())
+    }
+
     fun downloadEverything() {
         viewModelScope.launch {
-            syncManager.requestAllDownloads()
-            RedownloadWorker.start(context, downloadPreferences.downloadOnlyOverWifi.get())
+            startRedownload()
             _events.send(AccountEvent.Message(MR.strings.account_redownload_started))
         }
     }

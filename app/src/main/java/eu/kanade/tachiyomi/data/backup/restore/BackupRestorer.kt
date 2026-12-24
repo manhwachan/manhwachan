@@ -141,6 +141,7 @@ class BackupRestorer(
                     uri,
                     if (options.categories) backup.backupCategories else emptyList(),
                     restoreCategoriesJob,
+                    options,
                 )
             }
             if (options.extensionStores) {
@@ -178,6 +179,7 @@ class BackupRestorer(
         uri: Uri,
         backupCategories: List<BackupCategory>,
         categoriesRestoreJob: Job?,
+        options: RestoreOptions,
     ) = launch {
         categoriesRestoreJob?.join()
 
@@ -186,7 +188,7 @@ class BackupRestorer(
             .collect { chunk ->
                 val restoredAsBatch = try {
                     ensureActive()
-                    mangaRestorer.restore(chunk, backupCategories)
+                    mangaRestorer.restore(chunk, backupCategories, options.combine, options.isShared)
                     true
                 } catch (e: Exception) {
                     ensureActive()
@@ -201,7 +203,12 @@ class BackupRestorer(
                         ensureActive()
 
                         try {
-                            mangaRestorer.restore(listOf(it), backupCategories)
+                            mangaRestorer.restore(
+                                listOf(it),
+                                backupCategories,
+                                options.combine,
+                                options.isShared,
+                            )
                         } catch (e: Exception) {
                             ensureActive()
                             val sourceName = sourceMapping[it.source] ?: it.source.toString()

@@ -3,12 +3,18 @@ package eu.kanade.tachiyomi.data.backup.restore
 import dev.icerock.moko.resources.StringResource
 import tachiyomi.i18n.MR
 
+/**
+ * @param combine adds to the library without taking anything out of it, such as the categories a manga is in.
+ * @param isShared whether the backup is someone else's, whose reading progress stays out.
+ */
 data class RestoreOptions(
     val libraryEntries: Boolean = true,
     val categories: Boolean = true,
     val appSettings: Boolean = true,
     val extensionStores: Boolean = true,
     val sourceSettings: Boolean = true,
+    val combine: Boolean = false,
+    val isShared: Boolean = false,
 ) {
 
     fun asBooleanArray() = booleanArrayOf(
@@ -17,6 +23,8 @@ data class RestoreOptions(
         appSettings,
         extensionStores,
         sourceSettings,
+        combine,
+        isShared,
     )
 
     fun canRestore() = libraryEntries || categories || appSettings || extensionStores || sourceSettings
@@ -56,6 +64,18 @@ data class RestoreOptions(
             appSettings = array[2],
             extensionStores = array[3],
             sourceSettings = array[4],
+            // Not there in one queued before the app was updated
+            combine = array.getOrElse(5) { false },
+            isShared = array.getOrElse(6) { false },
+        )
+
+        /** Settings stay as they are, and extension stores only come from the user's own backups. */
+        fun combining(isShared: Boolean) = RestoreOptions(
+            appSettings = false,
+            extensionStores = !isShared,
+            sourceSettings = false,
+            combine = true,
+            isShared = isShared,
         )
     }
 

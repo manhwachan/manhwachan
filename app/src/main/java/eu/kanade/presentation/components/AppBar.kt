@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -59,6 +60,7 @@ import kotlinx.coroutines.flow.drop
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Menu
 import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Search
 import tachiyomi.i18n.MR
@@ -67,6 +69,9 @@ import tachiyomi.presentation.core.util.clearFocusOnSoftKeyboardHide
 import tachiyomi.presentation.core.util.runOnEnterKeyPressed
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 import tachiyomi.presentation.core.util.showSoftKeyboard
+
+/** Opens the side menu, on the pages that have one. */
+val LocalOpenMenu = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
 fun AppBar(
@@ -138,6 +143,7 @@ fun AppBar(
 ) {
     val headerColor = LocalHeaderColor.current
     val hasHeader = headerColor.isSpecified && backgroundColor == null
+    val openMenu = LocalOpenMenu.current
     Column(
         modifier = if (hasHeader) modifier.header(headerColor) else modifier,
     ) {
@@ -150,11 +156,16 @@ fun AppBar(
                             contentDescription = stringResource(MR.strings.action_cancel),
                         )
                     }
-                } else {
-                    navigateUp?.let {
-                        IconButton(onClick = it) {
-                            UpIcon(navigationIcon = navigationIcon)
-                        }
+                } else if (navigateUp != null) {
+                    IconButton(onClick = navigateUp) {
+                        UpIcon(navigationIcon = navigationIcon)
+                    }
+                } else if (openMenu != null) {
+                    IconButton(onClick = openMenu) {
+                        Icon(
+                            imageVector = MaterialSymbols.Rounded.Menu,
+                            contentDescription = stringResource(MR.strings.action_menu),
+                        )
                     }
                 }
             },

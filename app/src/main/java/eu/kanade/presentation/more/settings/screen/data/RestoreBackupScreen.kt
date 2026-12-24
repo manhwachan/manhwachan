@@ -18,11 +18,13 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import dev.icerock.moko.resources.StringResource
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -47,26 +49,33 @@ import kotlinx.coroutines.launch
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.LabeledCheckbox
 import tachiyomi.presentation.core.components.LazyColumnWithAction
+import tachiyomi.presentation.core.components.RadioItem
 import tachiyomi.presentation.core.components.SectionCard
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 
+/** @param combine adds the backup to the library as it is, rather than choosing what to restore. */
 class RestoreBackupScreen(
     private val uri: String,
+    private val combine: Boolean = false,
 ) : Screen() {
 
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
         val viewModel =
-            assistedMetroViewModel<RestoreBackupViewModel, RestoreBackupViewModel.Factory> { create(uri = uri) }
+            assistedMetroViewModel<RestoreBackupViewModel, RestoreBackupViewModel.Factory> {
+                create(uri = uri, combine = combine)
+            }
         val state by viewModel.state.collectAsState()
 
         Scaffold(
             topBar = {
                 AppBar(
-                    title = stringResource(MR.strings.pref_restore_backup),
+                    title = stringResource(
+                        if (combine) MR.strings.combine_backup else MR.strings.pref_restore_backup,
+                    ),
                     navigateUp = navigator::pop,
                     scrollBehavior = it,
                 )
@@ -74,7 +83,9 @@ class RestoreBackupScreen(
         ) { contentPadding ->
             LazyColumnWithAction(
                 contentPadding = contentPadding,
-                actionLabel = stringResource(MR.strings.action_restore),
+                actionLabel = stringResource(
+                    if (combine) MR.strings.combine_backup_action else MR.strings.action_restore,
+                ),
                 actionEnabled = state.canRestore && state.options.canRestore(),
                 onClickAction = {
                     viewModel.startRestore()
@@ -87,7 +98,13 @@ class RestoreBackupScreen(
                     }
                 }
 
-                if (state.canRestore) {
+                if (state.canRestore && combine) {
+                    item {
+                        SectionCard {
+                            CombineChoice(isShared = state.options.isShared, onChange = viewModel::setShared)
+                        }
+                    }
+                } else if (state.canRestore) {
                     item {
                         SectionCard {
                             RestoreOptions.options.forEach { option ->
@@ -108,6 +125,28 @@ class RestoreBackupScreen(
                 }
             }
         }
+    }
+
+    @Composable
+    private fun CombineChoice(isShared: Boolean, onChange: (Boolean) -> Unit) {
+        Column {
+            CombineText(MR.strings.combine_backup_info)
+            RadioItem(stringResource(MR.strings.combine_backup_mine), !isShared) { onChange(false) }
+            RadioItem(stringResource(MR.strings.combine_backup_shared), isShared) { onChange(true) }
+            CombineText(
+                if (isShared) MR.strings.combine_backup_shared_info else MR.strings.combine_backup_mine_info,
+            )
+        }
+    }
+
+    @Composable
+    private fun CombineText(text: StringResource) {
+        Text(
+            text = stringResource(text),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = MaterialTheme.padding.small),
+        )
     }
 
     private fun LazyListScope.errorMessageItem(
@@ -179,18 +218,21 @@ class RestoreBackupScreen(
 @AssistedInject
 class RestoreBackupViewModel(
     @Assisted private val uri: String,
+    @Assisted private val combine: Boolean,
     private val backupFileValidator: BackupFileValidator,
     private val context: Context,
 ) : ViewModel() {
 
     val state: StateFlow<RestoreBackupViewModel.State>
-        field = MutableStateFlow<RestoreBackupViewModel.State>(State())
+        field = MutableStateFlow<RestoreBackupViewModel.State>(
+            State(options = if (combine) RestoreOptions.combining(isShared = false) else RestoreOptions()),
+        )
 
     @AssistedFactory
     @ManualViewModelAssistedFactoryKey
     @ContributesIntoMap(AppScope::class)
     interface Factory : ManualViewModelAssistedFactory {
-        fun create(uri: String): RestoreBackupViewModel
+        fun create(uri: String, combine: Boolean): RestoreBackupViewModel
     }
 
     init {
@@ -205,6 +247,10 @@ class RestoreBackupViewModel(
                 options = setter(it.options, enabled),
             )
         }
+    }
+
+    fun setShared(isShared: Boolean) {
+        state.update { it.copy(options = RestoreOptions.combining(isShared)) }
     }
 
     fun startRestore() {

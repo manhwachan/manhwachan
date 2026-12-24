@@ -60,6 +60,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.app.di.appGraph
+import mihon.feature.restore.RestorePointsScreen
+import mihon.feature.restore.rememberBackupPicker
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
 import tachiyomi.core.common.i18n.stringResource
@@ -206,6 +208,8 @@ object SettingsDataScreen : SearchableSettings {
             navigator.push(RestoreBackupScreen(it.toString()))
         }
 
+        val combineBackup = rememberBackupPicker { navigator.push(RestoreBackupScreen(it.toString(), combine = true)) }
+
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.label_backup),
             preferenceItems = listOf(
@@ -252,6 +256,17 @@ object SettingsDataScreen : SearchableSettings {
                         },
                     )
                 },
+
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.combine_backup),
+                    subtitle = stringResource(MR.strings.combine_backup_summary),
+                    onClick = combineBackup,
+                ),
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(MR.strings.restore_points),
+                    subtitle = stringResource(MR.strings.restore_points_summary),
+                    onClick = { navigator.push(RestorePointsScreen()) },
+                ),
 
                 // Automatic backups
                 Preference.PreferenceItem.ListPreference(

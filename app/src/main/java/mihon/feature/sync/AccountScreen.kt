@@ -317,8 +317,6 @@ private fun SignInContent(
 @Composable
 private fun SignedInContent(status: AccountStatus, viewModel: AccountViewModel, contentPadding: PaddingValues) {
     val autoSync by viewModel.preferences.autoSync.changes().collectAsState(viewModel.preferences.autoSync.get())
-    val redownload by viewModel.preferences.redownload.changes()
-        .collectAsState(viewModel.preferences.redownload.get())
     var showSignOut by rememberSaveable { mutableStateOf(false) }
 
     Column(
@@ -343,12 +341,6 @@ private fun SignedInContent(status: AccountStatus, viewModel: AccountViewModel, 
             subtitle = stringResource(MR.strings.account_auto_sync_summary),
             checked = autoSync,
             onCheckedChanged = viewModel.preferences.autoSync::set,
-        )
-        SwitchPreferenceWidget(
-            title = stringResource(MR.strings.account_redownload),
-            subtitle = stringResource(MR.strings.account_redownload_summary),
-            checked = redownload,
-            onCheckedChanged = viewModel.preferences.redownload::set,
         )
         TextPreferenceWidget(
             title = stringResource(MR.strings.account_download_everything),
@@ -395,7 +387,7 @@ private fun SignedInContent(status: AccountStatus, viewModel: AccountViewModel, 
 }
 
 @Composable
-private fun ConfirmDialog(
+internal fun ConfirmDialog(
     title: String,
     text: String,
     confirm: String,

@@ -21,7 +21,15 @@ Built on [Mihon](https://github.com/mihonapp/mihon), and open source like it.
 **Your library follows you**
 - Sign in with Google or an email address, or don't: reading and downloading work without an account.
 - Your library, history and reading progress are saved to your account and come back on any device.
-- Downloads are saved as a list, and fetched again when you're online on a new device.
+- Downloads are saved as a list, and a new device asks whether to fetch them again.
+- Combine a backup from Mihon, another phone or a friend with your library, without losing what's in it.
+- Restore points: dated copies on your device, to go back to after deleting something by mistake.
+
+**On your home screen**
+
+<img src="./.github/assets/widgets.png" alt="The widgets: Continue reading, Read next and Reading streak, wide and small" width="560"/>
+
+- Continue reading, a different manga from your library to read every day, and your reading streak.
 
 **Reading Recap**
 - Your past month, 3 months or year as a story of up to 16 cards: your first series, your biggest day, a quiz, trading
@@ -49,7 +57,7 @@ backups.
 
 Get the APK from [Releases](../../releases/latest). It installs next to Mihon and doesn't touch it.
 New versions download themselves on Wi-Fi, and a notification tells you when one is ready to install. To bring your library
-over, create a backup in Mihon and restore it under **More → Data and storage**.
+over, create a backup in Mihon and choose **Add from another backup** in the side menu.
 
 ## Build it yourself
 

@@ -65,6 +65,7 @@ import mihon.core.metro.AppCoroutineScope
 import mihon.core.metro.GraphProvider
 import mihon.core.migration.Migration
 import mihon.core.migration.Migrator
+import mihon.feature.restore.RestorePointWorker
 import mihon.feature.sync.SyncWorker
 import mihon.telemetry.TelemetryConfig
 import org.conscrypt.Conscrypt
@@ -275,6 +276,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
     override fun onStart(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStart(this)
         syncAccount()
+        RestorePointWorker.start(this)
         AppUpdateWorker.setup(this)
     }
 

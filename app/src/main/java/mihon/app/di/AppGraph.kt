@@ -47,6 +47,7 @@ import kotlinx.serialization.protobuf.ProtoBuf
 import mihon.core.metro.IsDebugBuild
 import mihon.domain.extension.interactor.GetExtensionStoreCountAsFlow
 import mihon.domain.extension.repository.ExtensionStoreRepository
+import mihon.feature.restore.RestorePointWorker
 import mihon.feature.sync.RedownloadWorker
 import mihon.feature.sync.SyncBindings
 import mihon.feature.sync.SyncPreferences
@@ -84,6 +85,7 @@ interface AppGraph : ViewModelGraph {
     fun inject(appUpdateWorker: AppUpdateWorker)
     fun inject(syncWorker: SyncWorker)
     fun inject(redownloadWorker: RedownloadWorker)
+    fun inject(restorePointWorker: RestorePointWorker)
     fun inject(notificationReceiver: NotificationReceiver)
     fun inject(notificationReceiver: SecureActivityDelegateImpl)
     fun inject(extensionInstallActivity: ExtensionInstallActivity)

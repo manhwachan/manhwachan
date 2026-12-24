@@ -29,5 +29,8 @@ class SyncPreferences(
     val lastError: Preference<String> = preferenceStore.getString(Preference.appStateKey("account_last_error"), "")
 
     val autoSync: Preference<Boolean> = preferenceStore.getBoolean("account_auto_sync", true)
-    val redownload: Preference<Boolean> = preferenceStore.getBoolean("account_redownload", true)
+
+    /** How many chapters to offer to download again after first signing in on this device. */
+    val offerRedownload: Preference<Int> =
+        preferenceStore.getInt(Preference.appStateKey("account_offer_redownload"), 0)
 }

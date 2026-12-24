@@ -21,12 +21,17 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority
+import mihon.presentation.widget.reading.ContinueReadingWidget
+import mihon.presentation.widget.reading.NextUpWidget
+import mihon.presentation.widget.reading.StreakWidget
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.updates.interactor.GetUpdates
 
 @Inject
 class WidgetManager(
     private val getUpdates: GetUpdates,
+    private val getHistory: GetHistory,
     private val securityPreferences: SecurityPreferences,
 ) {
 
@@ -39,7 +44,7 @@ class WidgetManager(
             placedWidgets.update { it + placed.map { widget -> widget.javaClass } }
         }
 
-        // Only watch updates while a widget is on the home screen
+        // Only watch updates and history while a widget is on the home screen
         placedWidgets
             .map { it.isNotEmpty() }
             .distinctUntilChanged()
@@ -51,7 +56,8 @@ class WidgetManager(
                             after = BaseUpdatesGridGlanceWidget.DateLimit,
                         ),
                         securityPreferences.useAuthenticator.changes(),
-                        transform = { a, b -> a to b },
+                        getHistory.subscribe("").map { history -> history.firstOrNull()?.let { it.id to it.readAt } },
+                        transform = ::Triple,
                     )
                 } else {
                     emptyFlow()
@@ -59,6 +65,7 @@ class WidgetManager(
             }
             .distinctUntilChanged { old, new ->
                 old.second == new.second &&
+                    old.third == new.third &&
                     old.first.map { it.chapterId }.toSet() == new.first.map { it.chapterId }.toSet()
             }
             .onEach {
@@ -74,7 +81,13 @@ class WidgetManager(
 
     companion object {
         private val widgets: List<GlanceAppWidget>
-            get() = listOf(UpdatesGridGlanceWidget(), UpdatesGridCoverScreenGlanceWidget())
+            get() = listOf(
+                UpdatesGridGlanceWidget(),
+                UpdatesGridCoverScreenGlanceWidget(),
+                ContinueReadingWidget(),
+                NextUpWidget(),
+                StreakWidget(),
+            )
 
         private val placedWidgets = MutableStateFlow(emptySet<Class<out GlanceAppWidget>>())
 

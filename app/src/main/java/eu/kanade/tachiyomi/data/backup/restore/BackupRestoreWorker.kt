@@ -24,6 +24,8 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.app.di.AppGraph
 import mihon.core.metro.metroGraph
+import mihon.feature.restore.RestorePoints
+import mihon.feature.sync.SyncWorker
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
@@ -36,6 +38,8 @@ class BackupRestoreWorker(private val context: Context, workerParams: WorkerPara
     @Inject private lateinit var backupRestorerFactory: BackupRestorer.Factory
 
     @Inject private lateinit var notifier: BackupNotifier
+
+    @Inject private lateinit var restorePoints: RestorePoints
 
     override suspend fun doWork(): Result {
         graph.inject(this)
@@ -53,8 +57,11 @@ class BackupRestoreWorker(private val context: Context, workerParams: WorkerPara
 
         return try {
             withContext(Dispatchers.IO) {
+                if (options.combine) saveRestorePoint()
                 backupRestorerFactory.create(notifier = notifier, isSync = isSync).restore(uri, options)
             }
+            // Puts what was added in the account too, once this is done
+            SyncWorker.start(context)
             Result.success()
         } catch (e: Exception) {
             if (e is CancellationException) {
@@ -67,6 +74,17 @@ class BackupRestoreWorker(private val context: Context, workerParams: WorkerPara
             }
         } finally {
             context.cancelNotification(Notifications.ID_RESTORE_PROGRESS)
+        }
+    }
+
+    /** So that what's being added can be gone back on. Not having room for it shouldn't keep it from being added. */
+    private suspend fun saveRestorePoint() {
+        try {
+            restorePoints.save(prune = false)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Couldn't save a restore point" }
         }
     }
 

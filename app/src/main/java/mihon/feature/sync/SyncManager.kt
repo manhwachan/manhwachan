@@ -151,8 +151,8 @@ class SyncManager(
         }
 
         private suspend fun finish() {
-            if (!state.firstSyncDone && preferences.redownload.get()) {
-                downloads.replaceAll { _, it -> it.copy(pending = it.account - it.device) }
+            if (!state.firstSyncDone) {
+                preferences.offerRedownload.set(downloads.values.sumOf { (it.account - it.device).size })
             }
             state = state.copy(firstSyncDone = true)
             save()
