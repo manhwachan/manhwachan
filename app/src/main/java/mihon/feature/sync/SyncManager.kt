@@ -34,6 +34,7 @@ import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.chapter.model.ChapterUpdate
 import tachiyomi.domain.chapter.repository.ChapterRepository
+import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.repository.MangaRepository
@@ -52,6 +53,7 @@ class SyncManager(
     private val protoBuf: ProtoBuf,
     private val mangaRepository: MangaRepository,
     private val chapterRepository: ChapterRepository,
+    private val historyRepository: HistoryRepository,
     private val getCategories: GetCategories,
     private val sourceManager: SourceManager,
     private val stubSourceRepository: StubSourceRepository,
@@ -290,6 +292,14 @@ class SyncManager(
                 }
             }
             if (updates.isNotEmpty()) chapterRepository.updateAll(updates)
+
+            // Otherwise this device would bring back history that was deleted on another
+            val remoteHistory = remote.history.mapTo(HashSet()) { it.url }
+            val urls = chapterRepository.getChapterByMangaId(restored.id).associate { it.id to it.url }
+            val deleted = historyRepository.getHistoryByMangaId(restored.id)
+                .filter { it.readAt != null && urls[it.chapterId] !in remoteHistory }
+            deleted.forEach { historyRepository.resetHistory(it.id) }
+            if (deleted.isNotEmpty()) historyRepository.deleteResetHistory()
         }
 
         private suspend fun pushManga() {
@@ -406,7 +416,8 @@ class SyncManager(
                     url = manga.url,
                     title = manga.title,
                     account = account,
-                    device = if (canRemove) onDevice else previous,
+                    // Also when everything is gone, so that it can be downloaded again and isn't taken for deleted later
+                    device = onDevice,
                     pending = known?.pending.orEmpty() - onDevice,
                     updateTime = known?.updateTime,
                 )

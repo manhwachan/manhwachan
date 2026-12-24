@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +53,7 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.util.Screen
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.materialsymbols.rounded.Security
@@ -203,10 +205,16 @@ class EditProfileScreen : Screen() {
     }
 }
 
+/** Keeps what was typed when the screen turns, or Android closes the app while a photo is being picked. */
+private val ProfileSaver = Saver<Profile, String>(
+    save = { Json.encodeToString(Profile.serializer(), it) },
+    restore = { Json.decodeFromString(Profile.serializer(), it) },
+)
+
 @Composable
 private fun EditContent(stored: Profile?, viewModel: SocialViewModel, contentPadding: PaddingValues) {
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
-    var draft by remember { mutableStateOf(stored ?: Profile()) }
+    var draft by rememberSaveable(stateSaver = ProfileSaver) { mutableStateOf(stored ?: Profile()) }
     var isDeleting by rememberSaveable { mutableStateOf(false) }
     val hasHandle = Profile.HANDLE.matches(draft.handle)
 

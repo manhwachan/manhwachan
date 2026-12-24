@@ -1411,6 +1411,12 @@
     <string name="social_error_no_profile">Make a profile first</string>
     <string name="social_error_hi_once">You already said hi. Become friends to keep talking</string>
     <string name="social_error_cant_message">You can\'t write to them</string>
+    <string name="thanks_title">Thank you, Mihon</string>
+    <string name="thanks_text">Nearly all of this app is the work of the people who make Mihon, and Tachiyomi before it. If you like reading here, you can support them.</string>
+    <string name="thanks_patreon">Mihon on Patreon</string>
+    <string name="thanks_opencollective">Mihon on OpenCollective</string>
+    <string name="thanks_website">Mihon\'s website</string>
+    <string name="thanks_not_us">All of it goes to Mihon. Manhwa Chan is a separate project and gets nothing from it.</string>
     <string name="about_thanks">Built on Mihon</string>
     <string name="about_thanks_summary">Thank you to everyone who made Mihon, and Tachiyomi before it</string>
 </resources>

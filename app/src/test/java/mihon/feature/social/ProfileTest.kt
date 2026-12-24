@@ -38,7 +38,10 @@ class ProfileTest {
         none.withReading(read, zone, today) shouldBe
             Profile(showGenres = false, showSeries = false, showStats = false, showReading = false)
         // A twin can't be found without genres
-        none.copy(twin = true).withReading(read, zone, today).tags.shouldContainExactly("action")
+        val twin = none.copy(twin = true).withReading(read, zone, today)
+        twin.tags.shouldContainExactly("action")
+        // But the profile itself doesn't have them
+        twin.asShown() shouldBe none.copy(twin = true).withReading(emptyList(), zone, today)
     }
 
     @Test

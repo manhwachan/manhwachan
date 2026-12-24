@@ -69,7 +69,12 @@ class AppUpdateWorker(private val context: Context, workerParams: WorkerParamete
         if (version == preferences.skippedAppUpdate.get()) return
         val isMetered = context.getSystemService<ConnectivityManager>()?.isActiveNetworkMetered != false
         if (!store.isReady(downloadLink) && preferences.autoDownloadAppUpdate.get() && !isMetered) {
-            store.download(downloadLink, NoProgress)
+            try {
+                store.download(downloadLink, NoProgress)
+            } catch (e: IOException) {
+                // They can still be told about it, and download it themself
+                logcat(LogPriority.WARN, e) { "Couldn't download the update" }
+            }
         }
         val isReady = store.isReady(downloadLink)
         val said = "$version $isReady"

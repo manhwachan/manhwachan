@@ -28,7 +28,7 @@ import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.util.Screen
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.OpenInNew
-import mihon.icons.simpleicons.Discord
+import mihon.icons.materialsymbols.rounded.Public
 import mihon.icons.simpleicons.OpenCollective
 import mihon.icons.simpleicons.Patreon
 import mihon.icons.simpleicons.SimpleIcons
@@ -37,6 +37,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 
+/** A thank you to the makers of Mihon, with their links for whoever wants to support them. */
 class SupportUsScreen : Screen() {
 
     @Composable
@@ -47,7 +48,7 @@ class SupportUsScreen : Screen() {
         Scaffold(
             topBar = {
                 AppBar(
-                    title = stringResource(MR.strings.label_support_us),
+                    title = stringResource(MR.strings.thanks_title),
                     navigateUp = navigator::pop,
                 )
             },
@@ -81,38 +82,33 @@ class SupportUsScreen : Screen() {
                 Spacer(modifier = Modifier.height(paddingValues.calculateTopPadding()))
 
                 Text(
-                    text = stringResource(MR.strings.supportUsScreen_perks),
+                    text = stringResource(MR.strings.thanks_text),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium),
                 )
 
                 SupportItem(
                     icon = SimpleIcons.Patreon,
-                    title = stringResource(MR.strings.supportUsScreen_donationPlatform_patreon),
+                    title = stringResource(MR.strings.thanks_patreon),
                     onClick = { uriHandler.openUri(Constants.URL_DONATE_PATREON) },
                 )
                 SupportItem(
                     icon = SimpleIcons.OpenCollective,
-                    title = stringResource(MR.strings.supportUsScreen_donationPlatform_opencollective),
+                    title = stringResource(MR.strings.thanks_opencollective),
                     onClick = { uriHandler.openUri(Constants.URL_DONATE_OPENCOLLECTIVE) },
                 )
 
-                Text(
-                    text = stringResource(MR.strings.supportUsScreen_currentlySupportedBy, 200),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium),
-                )
-
-                Text(
-                    text = stringResource(MR.strings.supportUsScreen_contactForDetailsMessage),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium),
-                )
-
                 SupportItem(
-                    icon = SimpleIcons.Discord,
-                    title = stringResource(MR.strings.supportUsScreen_contactPlatform),
-                    onClick = { uriHandler.openUri(Constants.URL_DISCORD) },
+                    icon = MaterialSymbols.Rounded.Public,
+                    title = stringResource(MR.strings.thanks_website),
+                    onClick = { uriHandler.openUri(Constants.URL_MIHON) },
+                )
+
+                Text(
+                    text = stringResource(MR.strings.thanks_not_us),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = MaterialTheme.padding.medium),
                 )
 
                 Spacer(modifier = Modifier.height(paddingValues.calculateBottomPadding()))

@@ -71,7 +71,7 @@ Manhwa Chan exists because other people gave their work away.
   Nearly all of this app is their code, and the idea of what a good reader is comes from them.
 - **[Tachiyomi](https://github.com/tachiyomiorg)**, started by Javier Tomás in 2015, which Mihon continues.
 
-If you like the reader, [support Mihon](https://mihon.app). Please don't bring problems with Manhwa Chan to them: this is a
+If you like the reader, support Mihon on [Patreon](https://patreon.com/mihon/membership) or [OpenCollective](https://opencollective.com/mihon/contribute). Please don't bring problems with Manhwa Chan to them: this is a
 separate project they have nothing to do with. Open an [issue here](../../issues) instead.
 
 The recap is inspired by Spotify Wrapped, and two of the layouts by the Mangazone and Webtoon apps. Manhwa Chan isn't

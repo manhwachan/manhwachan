@@ -116,6 +116,34 @@ class ReadTogetherEmulatorTest {
     }
 
     @Test
+    fun `a host whose app was closed goes back in with the code`() = runBlocking<Unit> {
+        val host = reader()
+        val guest = reader()
+        host.together.start(manga, start)
+        val code = host.together.room.value!!.code
+        guest.together.join(code) shouldNotBe null
+
+        val reopened = ReadTogether(host.api, scope)
+        reopened.join(code)!!.manga shouldBe manga
+        withTimeout(10.seconds) { reopened.room.first { it?.friend == Friend.HERE } }
+        val byHost = RoomPosition("/chapter/2", 0, 0f)
+        reopened.publish(byHost)
+        guest.together.follows(byHost)
+    }
+
+    @Test
+    fun `moving on forgets where the friend was`() = runBlocking<Unit> {
+        val host = reader()
+        val guest = reader()
+        host.together.start(manga, start)
+        guest.together.join(host.together.room.value!!.code) shouldNotBe null
+        guest.together.follows(start)
+
+        guest.together.publish(RoomPosition("/chapter/2", 0, 0f))
+        guest.together.friendPosition.value shouldBe null
+    }
+
+    @Test
     fun `a code that isn't in use opens nothing`() = runBlocking<Unit> {
         reader().together.join("ZZZZZZ") shouldBe null
     }

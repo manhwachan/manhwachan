@@ -7,6 +7,7 @@ import io.kotest.matchers.shouldNotBe
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.Serializable
 import mihon.feature.sync.cloud.AuthApi
 import mihon.feature.sync.cloud.CloudConfig
 import mihon.feature.sync.cloud.CloudException
@@ -23,6 +24,9 @@ import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.model.MangaCover
 import java.util.UUID
 import kotlin.time.Clock
+
+@Serializable
+private data class Owner(val uid: String)
 
 /** Runs against `firebase emulators:exec --only auth,firestore --project demo-mihon`, which sets the variable. */
 @EnabledIfEnvironmentVariable(named = "FIRESTORE_EMULATOR_HOST", matches = ".+")
@@ -138,6 +142,35 @@ class SocialEmulatorTest {
     }
 
     @Test
+    fun `an account has one username, and keeps it for as long as its profile has it`() = runBlocking<Unit> {
+        val ada = reader("Ada")
+        val profile = ada.social.load()!!.profile
+        denied { ada.records.commit(listOf(RecordWrite.Delete("handles/${ada.handle}"))) }
+        // Changing it without giving up the old one
+        val other = profile.copy(handle = "n${ada.handle}".take(20))
+        denied {
+            ada.records.commit(
+                listOf(
+                    RecordWrite.Set("handles/${other.handle}", Owner.serializer(), Owner(ada.id), isNew = true),
+                    RecordWrite.Set("profiles/${ada.id}", Profile.serializer(), other, "updatedAt"),
+                ),
+            )
+        }
+        ada.social.save(other)
+        ada.social.find(ada.handle) shouldBe null
+    }
+
+    @Test
+    fun `twins compare genres that the profile doesn't show`() = runBlocking<Unit> {
+        val ada = reader("Ada") { copy(public = true, twin = true, showGenres = false) }
+        val ben = reader("Ben") { copy(twin = true) }
+        ben.social.person(ada.id)!!.profile.genres shouldBe emptyList()
+        ben.social.twins().single().person.id shouldBe ada.id
+        ada.social.refresh()
+        ben.social.person(ada.id)!!.profile.tags shouldBe emptyList()
+    }
+
+    @Test
     fun `nobody can change the profile, name or lists of someone else`() = runBlocking<Unit> {
         val ada = reader("Ada") { copy(public = true, twin = true) }
         val ben = reader("Ben")
@@ -199,7 +232,12 @@ class SocialEmulatorTest {
 
         makeFriends(ada, ben)
         ada.social.send(ben.id, "One", isFriend = true)
+        val latest = ben.social.latestMessage(ada.id)
+        latest shouldNotBe null
+        ben.social.latestMessage(ada.id) shouldBe latest
         ada.social.send(ben.id, "Two", isFriend = true)
+        ben.social.latestMessage(ada.id) shouldNotBe latest
+        cleo.social.latestMessage(ben.id) shouldBe null
         ben.social.messages(ada.id).map { it.text }.shouldContainExactly("Hi", "Hi back", "One", "Two")
         ben.social.circle().conversations.single().last shouldBe "Two"
 
@@ -224,6 +262,7 @@ class SocialEmulatorTest {
         denied { ben.social.send(ada.id, "Why", isFriend = false) }
         denied { ada.social.send(ben.id, "Hi", isFriend = false) }
         ada.social.twins() shouldBe emptyList()
+        ben.social.twins() shouldBe emptyList()
         val circle = ada.social.circle()
         circle.blocked.map { it.profile.name }.shouldContainExactly("Ben")
         circle.conversations shouldBe emptyList()

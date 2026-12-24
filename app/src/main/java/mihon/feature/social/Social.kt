@@ -107,12 +107,13 @@ class Social(
     suspend fun save(edited: Profile) {
         val id = records.userId()
         val old = records.get("profiles/$id", Profile.serializer())?.value
-        val profile = edited.copy(
+        val compared = edited.copy(
             name = edited.name.trim().take(Profile.NAME_LENGTH),
             bio = edited.bio.trim().take(Profile.BIO_LENGTH),
             likes = edited.likes.trim().take(Profile.TASTE_LENGTH),
             dislikes = edited.dislikes.trim().take(Profile.TASTE_LENGTH),
         ).withCurrentReading()
+        val profile = compared.asShown()
         val writes = buildList {
             if (old?.handle != profile.handle) {
                 add(RecordWrite.Set("handles/${profile.handle}", Handle.serializer(), Handle(id), isNew = true))
@@ -122,7 +123,7 @@ class Social(
             add(
                 if (profile.twin) {
                     // Strangers don't get to know what's being read right now, or how to find the profile itself
-                    val shown = profile.copy(handle = "", reading = "")
+                    val shown = compared.copy(handle = "", reading = "")
                     RecordWrite.Set("twins/$id", Profile.serializer(), shown, serverTime = "updatedAt")
                 } else {
                     RecordWrite.Delete("twins/$id")
@@ -140,7 +141,7 @@ class Social(
         if (shared.isEmpty() || shared != records.userId()) return
         val stored = records.get("profiles/$shared", Profile.serializer())?.value ?: return
         val current = stored.withCurrentReading()
-        if (current != stored) save(current)
+        if (current.asShown() != stored) save(current)
     }
 
     suspend fun delete() {
@@ -268,17 +269,27 @@ class Social(
     }
 
     /** Everyone who agreed to be found and likes something that this account likes, the closest first. */
-    suspend fun twins(): List<Twin> {
-        val me = profile.value ?: load() ?: return emptyList()
+    suspend fun twins(): List<Twin> = coroutineScope {
+        val me = profile.value ?: load() ?: return@coroutineScope emptyList()
         // Those this account chose not to show others can still be compared here
         val mine = me.profile.copy(showGenres = true, showSeries = true).withCurrentReading()
-        if (mine.tags.isEmpty()) return emptyList()
+        if (mine.tags.isEmpty()) return@coroutineScope emptyList()
         val hidden = blocks().map { it.id }.toSet() + me.id
         val others = records.list("twins", Profile.serializer(), limit = 50, containsAny = "tags" to mine.tags)
             .filter { it.id !in hidden }
             .map { Person(it.id, it.value) }
-        return rankTwins(mine, others)
+        // The list also has those who blocked this account, who can't be seen one by one
+        rankTwins(mine, others)
+            .map { twin ->
+                async { twin.takeIf { records.get("twins/${it.person.id}", Profile.serializer()) != null } }
+            }
+            .awaitAll()
+            .filterNotNull()
     }
+
+    /** Which message with [id] is the latest. Costs a lot less than reading them all to see if there's a new one. */
+    suspend fun latestMessage(id: String): String? =
+        records.get("chats/${pair(records.userId(), id)}", Chat.serializer())?.value?.lastId
 
     /** The latest messages with [id], oldest first. */
     suspend fun messages(id: String): List<Message> =

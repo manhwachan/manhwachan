@@ -9,6 +9,7 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,6 +69,9 @@ class SocialViewModel(
     private val mutableMe = MutableStateFlow("")
     val me = mutableMe.asStateFlow()
 
+    private var chat: Job? = null
+    private var latestMessage: String? = null
+
     private val eventChannel = Channel<SocialEvent>(Channel.BUFFERED)
     val events = eventChannel.receiveAsFlow()
 
@@ -87,13 +91,30 @@ class SocialViewModel(
     fun loadPerson(id: String) = load { mutablePerson.value = PersonState(social.person(id), social.relation(id)) }
 
     /** Keeps looking for new messages for as long as the page is open. */
-    fun openChat(id: String) = load {
-        mutableMe.value = social.userId()
-        while (true) {
-            mutableMessages.value = social.messages(id)
-            mutableFailed.value = false
-            delay(CHECK_EVERY)
+    fun openChat(id: String) {
+        chat?.cancel()
+        chat = load {
+            mutableMe.value = social.userId()
+            while (true) {
+                try {
+                    val newest = social.latestMessage(id)
+                    if (mutableMessages.value == null || newest != latestMessage) {
+                        mutableMessages.value = social.messages(id)
+                        latestMessage = newest
+                    }
+                    mutableFailed.value = false
+                } catch (e: IOException) {
+                    // What's already shown stays, and the next try may work
+                    if (mutableMessages.value == null) throw e
+                    logcat(LogPriority.WARN, e)
+                }
+                delay(CHECK_EVERY)
+            }
         }
+    }
+
+    fun closeChat() {
+        chat?.cancel()
     }
 
     fun photoFailed() {
@@ -188,7 +209,7 @@ class SocialViewModel(
         mutableCircle.value = mutableCircle.value?.let { social.circle() }
     }
 
-    private fun load(block: suspend () -> Unit) {
+    private fun load(block: suspend () -> Unit): Job =
         viewModelScope.launch {
             mutableFailed.value = false
             try {
@@ -200,7 +221,6 @@ class SocialViewModel(
                 mutableFailed.value = true
             }
         }
-    }
 
     private fun act(
         conflict: StringResource = MR.strings.social_error_try_again,

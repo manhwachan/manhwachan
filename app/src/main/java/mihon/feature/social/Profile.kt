@@ -56,7 +56,10 @@ data class Profile(
     }
 }
 
-/** This profile with what was [read] in the past year, as far as it's to be shown. */
+/** What others get to see on the profile itself. Twins also compare genres that aren't shown on it. */
+fun Profile.asShown(): Profile = if (showGenres) this else copy(genres = emptyList(), tags = emptyList())
+
+/** This profile with what was [read] in the past year, as far as it's to be shown or compared. */
 fun Profile.withReading(read: List<ReadChapter>, zone: ZoneId, today: LocalDate): Profile {
     val recap = readingRecap(read, zone)
     // Being found by readers with the same taste takes a taste to compare

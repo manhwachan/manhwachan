@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -47,6 +48,7 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowForward
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
 
 /** Friends and those who ask to be one, what they are reading, and who wrote. */
 class FriendsScreen : Screen() {
@@ -223,12 +225,19 @@ class ChatScreen(private val id: String) : Screen() {
         val person = state?.person ?: Person(id, Profile())
         val isFriend = state?.relation == Relation.FRIENDS
 
+        val email by viewModel.email.collectAsState()
+        // Only looks for new messages while they can be seen
+        LifecycleStartEffect(id, email) {
+            if (email.isNotEmpty()) viewModel.openChat(id)
+            onStopOrDispose { viewModel.closeChat() }
+        }
+
         SocialPage(
             title = person.displayName(),
             viewModel = viewModel,
             load = {
                 viewModel.loadPerson(id)
-                viewModel.openChat(id)
+                if (messages == null) viewModel.openChat(id)
             },
             isLoading = state == null || messages == null,
             onDone = { navigator.pop() },

@@ -23,6 +23,7 @@ import mihon.feature.sync.cloud.CloudException
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.download.service.DownloadPreferences
 import java.io.IOException
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /** Syncs with the account as soon as there's a connection. */
@@ -47,6 +48,7 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
         if (!isManual && !preferences.autoSync.get()) return Result.success()
         if (BackupRestoreWorker.isRunning(context.workManager)) return Result.retry()
 
+        running = id
         return try {
             syncManager.sync()
             preferences.lastError.set("")
@@ -62,6 +64,8 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
             logcat(LogPriority.ERROR, e) { "Sync failed" }
             preferences.lastError.set(if (e is CloudException) e.message.orEmpty() else ERROR_CONNECTION)
             if (e is IOException && runAttemptCount < MAX_RETRIES) Result.retry() else Result.failure()
+        } finally {
+            if (running == id) running = null
         }
     }
 
@@ -83,6 +87,8 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
         private const val MANUAL_KEY = "manual"
         private const val MAX_RETRIES = 3
 
+        @Volatile private var running: UUID? = null
+
         private val constraints = Constraints(requiredNetworkType = NetworkType.CONNECTED)
 
         fun start(context: Context, manual: Boolean = false) {
@@ -93,7 +99,13 @@ class SyncWorker(private val context: Context, workerParams: WorkerParameters) :
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
                 .build()
             // One asked for by hand shouldn't wait out the retry delay of another
-            val policy = if (manual) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+            val policy = when {
+                manual -> ExistingWorkPolicy.REPLACE
+                // It may be past what was just read, so another goes after it
+                running != null -> ExistingWorkPolicy.APPEND_OR_REPLACE
+                else -> ExistingWorkPolicy.KEEP
+            }
+            if (policy == ExistingWorkPolicy.APPEND_OR_REPLACE) running = null
             context.workManager.enqueueUniqueWork(TAG, policy, request)
         }
 

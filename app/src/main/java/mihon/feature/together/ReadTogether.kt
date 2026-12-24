@@ -120,6 +120,7 @@ class ReadTogether(
     suspend fun join(code: String): Room? {
         leave()
         val userId = api.userId()
+        reopen(code, userId)?.let { return it }
         val state = try {
             api.put(code, Role.GUEST.key, JsonPrimitive(userId))
             api.get(code)
@@ -133,9 +134,27 @@ class ReadTogether(
         return room
     }
 
+    /** Goes back into a room that this account opened, such as after Android closed the app. */
+    private suspend fun reopen(code: String, userId: String): Room? {
+        val state = try {
+            api.get(code)
+        } catch (e: CloudException.Http) {
+            // Only those in the room can see it
+            if (e.status in 400..499) return null
+            throw e
+        }
+        if (state.string("host") != userId) return null
+        val manga = state.child("manga")?.toManga() ?: return null
+        val room = Room(code, manga, Friend.WAITING)
+        enter(room, Role.HOST, state.child("at")?.toPosition())
+        return room
+    }
+
     fun publish(position: RoomPosition) {
         val last = outgoing.value
         if (last != null && last.copy(time = 0) == position.copy(time = 0)) return
+        // The friend follows from here, so going back to where they were would undo it
+        mutableFriendPosition.value = null
         outgoing.value = position.copy(time = Clock.System.now().toEpochMilliseconds())
     }
 

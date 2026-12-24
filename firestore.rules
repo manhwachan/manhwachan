@@ -56,7 +56,10 @@ service cloud.firestore {
         || (!blocks(userId, me()) && (resource.data.public || letsMeIn(userId))));
       allow create, update: if signedIn() && me() == userId
         && isProfile(request.resource.data)
-        && getAfter(/databases/$(database)/documents/handles/$(request.resource.data.handle)).data.uid == userId;
+        && getAfter(/databases/$(database)/documents/handles/$(request.resource.data.handle)).data.uid == userId
+        // Taking another name gives up the one before
+        && (resource == null || resource.data.handle == request.resource.data.handle
+          || !existsAfter(/databases/$(database)/documents/handles/$(resource.data.handle)));
       allow delete: if signedIn() && me() == userId;
     }
 
@@ -67,7 +70,10 @@ service cloud.firestore {
         && handle.matches('^[a-z0-9_]{3,20}$')
         && request.resource.data == {'uid': me()}
         && getAfter(/databases/$(database)/documents/profiles/$(me())).data.handle == handle;
-      allow delete: if signedIn() && resource.data.uid == me();
+      // Not while the profile still goes by it, or someone else could take it and look the same
+      allow delete: if signedIn() && resource.data.uid == me()
+        && (!existsAfter(/databases/$(database)/documents/profiles/$(me()))
+          || getAfter(/databases/$(database)/documents/profiles/$(me())).data.handle != handle);
     }
 
     // Being here is agreeing to be found by readers with the same taste

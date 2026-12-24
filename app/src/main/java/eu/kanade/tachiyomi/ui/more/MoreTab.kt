@@ -39,7 +39,6 @@ import mihon.feature.recap.RecapScreen
 import mihon.feature.social.FriendsScreen
 import mihon.feature.social.ProfileScreen
 import mihon.feature.social.TwinScreen
-import mihon.feature.support.SupportUsScreen
 import mihon.feature.sync.AccountScreen
 import mihon.feature.sync.AccountViewModel
 import mihon.feature.together.ReadTogetherScreen
@@ -90,7 +89,6 @@ data object MoreTab : Tab {
             onClickStats = { navigator.push(StatsScreen()) },
             onClickDataAndStorage = { navigator.push(SettingsScreen(SettingsScreen.Destination.DataAndStorage)) },
             onClickSettings = { navigator.push(SettingsScreen()) },
-            onClickSupport = { navigator.push(SupportUsScreen()) },
             onClickAbout = { navigator.push(SettingsScreen(SettingsScreen.Destination.About)) },
         )
     }

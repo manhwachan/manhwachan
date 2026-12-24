@@ -12,6 +12,25 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+## [Manhwa Chan v1.0.1] - 2026-12-24
+### Changed
+- Donation links are now a thank you to Mihon, under About
+
+### Improved
+- Open chats use far less of the free Firebase plan, and only look for messages while they're on screen
+- Someone who loses their own reading room can go back in with its code
+
+### Fixed
+- List of downloads in the account being lost after the phone's downloads were gone
+- Deleted history coming back from another device
+- What was read during a sync not being saved until the next one
+- Read together jumping back to where the friend was before
+- Chats no longer updating after losing the connection
+- Edits to a profile being lost when the screen turned
+- Genres shown on a profile although switched off, for those who joined reading twins
+- People who blocked you still showing up as a reading twin
+- App updates never finishing on a slow connection
+
 ## [Manhwa Chan v1.0.0] - 2026-12-24
 The first version, made from Mihon v0.21.3. Everything below that is Mihon's own changelog, kept as its authors wrote it.
 

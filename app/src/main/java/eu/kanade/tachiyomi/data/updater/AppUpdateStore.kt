@@ -15,6 +15,7 @@ import eu.kanade.tachiyomi.util.storage.saveTo
 import java.io.File
 import java.io.IOException
 import java.util.UUID
+import kotlin.time.Duration
 
 /** Keeps the one update that's downloaded until it's installed. */
 @Inject
@@ -34,7 +35,9 @@ class AppUpdateStore(
         // Never a half finished file under the final name, also when it's asked for twice
         val part = File(context.externalCacheDir, "update-${UUID.randomUUID()}.part")
         try {
-            val response = network.client.newCachelessCallWithProgress(GET(downloadLink), listener).awaitSuccess()
+            // The usual limit of two minutes is for pages, and would never let a slow connection finish this
+            val client = network.client.newBuilder().callTimeout(Duration.ZERO).build()
+            val response = client.newCachelessCallWithProgress(GET(downloadLink), listener).awaitSuccess()
             response.body.source().saveTo(part)
             preferences.downloadedAppUpdate.set("")
             apkFile.delete()

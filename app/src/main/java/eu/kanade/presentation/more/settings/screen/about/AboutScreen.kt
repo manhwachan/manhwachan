@@ -46,6 +46,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import logcat.LogPriority
 import mihon.app.di.appGraph
+import mihon.feature.support.SupportUsScreen
 import mihon.icons.simpleicons.Github
 import mihon.icons.simpleicons.SimpleIcons
 import tachiyomi.core.common.Constants
@@ -185,7 +186,7 @@ object AboutScreen : Screen() {
                     TextPreferenceWidget(
                         title = stringResource(MR.strings.about_thanks),
                         subtitle = stringResource(MR.strings.about_thanks_summary),
-                        onPreferenceClick = { uriHandler.openUri(Constants.URL_MIHON) },
+                        onPreferenceClick = { navigator.push(SupportUsScreen()) },
                     )
                 }
 
