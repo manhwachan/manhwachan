@@ -95,12 +95,15 @@ class WelcomeScreen : Screen() {
                         text = stringResource(MR.strings.welcome_title, stringResource(MR.strings.app_name)),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     Text(
                         text = stringResource(MR.strings.welcome_text),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 12.dp),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                     )
                     form.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
                     if (viewModel.offersGoogle && activity != null) {
