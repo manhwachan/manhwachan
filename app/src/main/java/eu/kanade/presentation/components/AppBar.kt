@@ -62,6 +62,8 @@ import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.theme.LocalHeaderColor
 import eu.kanade.presentation.theme.header
 import kotlinx.coroutines.flow.drop
+import mihon.feature.guide.TourSpot
+import mihon.feature.guide.tourSpot
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.Close
@@ -174,7 +176,7 @@ fun AppBar(
                 }
             } else if (openMenu != null) {
                 Row {
-                    IconButton(onClick = openMenu) {
+                    IconButton(onClick = openMenu, modifier = Modifier.tourSpot(TourSpot.Menu)) {
                         Icon(
                             imageVector = MaterialSymbols.Rounded.Menu,
                             contentDescription = stringResource(MR.strings.action_menu),
@@ -183,6 +185,7 @@ fun AppBar(
                     if (privateMode != null) {
                         IconButton(
                             onClick = privateMode.onClick,
+                            modifier = Modifier.tourSpot(TourSpot.PrivateMode),
                             colors = if (privateMode.isOn) {
                                 IconButtonDefaults.filledIconButtonColors()
                             } else {

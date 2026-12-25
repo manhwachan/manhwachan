@@ -44,8 +44,8 @@ android {
         applicationId = "app.manhwachan"
 
         // Mihon's, which its migrations depend on
-        versionCode = 43
-        versionName = "1.0.2.5"
+        versionCode = 44
+        versionName = "1.0.2.6"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
@@ -324,6 +324,9 @@ dependencies {
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.playServices)
     implementation(libs.googleId)
+
+    // QR codes with the addresses of sources
+    implementation(libs.zxing.embedded)
 
     // Logging
     implementation(libs.logcat)

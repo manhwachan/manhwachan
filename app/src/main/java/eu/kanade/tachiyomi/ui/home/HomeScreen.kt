@@ -23,14 +23,17 @@ import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,11 +56,16 @@ import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.more.MoreTab
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
+import mihon.feature.extensions.ImportExtensionsScreen
+import mihon.feature.guide.TourOverlay
+import mihon.feature.guide.TourSpot
+import mihon.feature.guide.tourSpot
 import mihon.feature.pages.DownloadsTab
 import mihon.feature.pages.StartTab
 import mihon.feature.sync.RedownloadOffer
@@ -66,6 +74,7 @@ import soup.compose.material.motion.animation.materialFadeThroughOut
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
+import kotlin.time.Duration.Companion.milliseconds
 
 object HomeScreen : Screen() {
 
@@ -78,6 +87,8 @@ object HomeScreen : Screen() {
 
     @Suppress("ConstPropertyName")
     private const val TabNavigatorKey = "HomeTabs"
+
+    private val TOUR_DELAY = 700.milliseconds
 
     private val HomeTab.tab: eu.kanade.presentation.util.Tab
         get() = when (this) {
@@ -93,6 +104,14 @@ object HomeScreen : Screen() {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val context = LocalContext.current
+        val tour = remember { context.appGraph.tour }
+        val tourState by tour.state.collectAsState()
+        LaunchedEffect(Unit) {
+            // Setting up the app and signing in come first, on top of this
+            delay(TOUR_DELAY)
+            if (context.appGraph.basePreferences.shownOnboardingFlow.get()) tour.offer()
+        }
         val startTab = LocalAppLayout.current.startTab.tab
         TabNavigator(
             tab = startTab,
@@ -122,6 +141,8 @@ object HomeScreen : Screen() {
                 HomeMenu {
                     NavigationSuiteScaffold(
                         navigationSuiteType = navigationSuiteType,
+                        // Only the tour is read out while it's there
+                        modifier = if (tourState != null) Modifier.clearAndSetSemantics {} else Modifier,
                         state = navigationSuiteState,
                         navigationSuiteColors = NavigationSuiteDefaults.colors(
                             navigationRailContainerColor = MaterialTheme.colorScheme
@@ -159,6 +180,16 @@ object HomeScreen : Screen() {
                             }
                         }
                     }
+                    tourState?.let { state ->
+                        LaunchedEffect(state.stop) { state.stop.page?.let { tabNavigator.current = it.tab } }
+                        TourOverlay(
+                            state = state,
+                            onNext = tour::next,
+                            onBack = tour::back,
+                            onFinish = tour::finish,
+                            onAddSources = { navigator.push(ImportExtensionsScreen()) },
+                        )
+                    }
                 }
             }
 
@@ -166,7 +197,9 @@ object HomeScreen : Screen() {
 
             val goToLibraryTab = { tabNavigator.current = LibraryTab }
 
-            BackHandler(enabled = tabNavigator.current != startTab) { tabNavigator.current = startTab }
+            BackHandler(enabled = tabNavigator.current != startTab && tourState == null) {
+                tabNavigator.current = startTab
+            }
 
             LaunchedEffect(Unit) {
                 launch {
@@ -217,6 +250,7 @@ object HomeScreen : Screen() {
         val title = page.name(layout.names)?.let { stringResource(it) } ?: tab.options.title
         val icon = page.icon(layout.names, selected)?.let { rememberVectorPainter(it) } ?: tab.options.icon!!
         NavigationSuiteItem(
+            modifier = Modifier.tourSpot(TourSpot.Page(page)),
             navigationSuiteType = navigationSuiteType,
             selected = selected,
             onClick = {

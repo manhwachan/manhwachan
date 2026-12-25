@@ -26,7 +26,6 @@ import kotlinx.serialization.protobuf.ProtoNumber
 import mihon.domain.extension.interactor.AddExtensionStore
 import mihon.domain.extension.interactor.GetExtensionStores
 import mihon.domain.extension.model.ContentWarning
-import mihon.domain.vault.AdultContent
 import mihon.domain.vault.HiddenManga
 import mihon.feature.extensions.ExtensionImporter
 import okio.buffer
@@ -76,14 +75,19 @@ class LibrarySharing(
 
     /** [library] without what's private or for adults. */
     private suspend fun shareable(): List<Manga> {
-        hiddenManga.rememberAdultSources(extensionManager.adultSources())
+        extensionManager.adultSources().rememberIn(hiddenManga)
         return library().filterNot {
-            it in hiddenManga || hiddenManga.isAdultSource(it.source) || AdultContent.isAdult(it)
+            it in hiddenManga || hiddenManga.isForAdults(it.source, it.title, it.genre, it.description)
         }
     }
 
-    private suspend fun shareableExtensions() =
-        extensionManager.getLoadedExtensions().filter { it.contentWarning != ContentWarning.NSFW }
+    /** Those with anything for adults only if something of [shareable] is from there. */
+    private suspend fun shareableExtensions(): List<Extension.Loaded> {
+        val used = shareable().mapTo(HashSet()) { it.source }
+        return extensionManager.getLoadedExtensions().filter { extension ->
+            extension.contentWarning != ContentWarning.NSFW || extension.sources.any { it.id in used }
+        }
+    }
 
     /** How many manga and extensions there are to share. */
     suspend fun count(): Pair<Int, Int> = shareable().size to shareableExtensions().size

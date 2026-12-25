@@ -1,5 +1,6 @@
 package mihon.feature.pages
 
+import androidx.lifecycle.viewModelScope
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.source.model.MangasPage
@@ -14,14 +15,18 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import mihon.domain.source.interactor.UpdateMangaFromRemote
 import mihon.domain.vault.HiddenManga
+import mihon.feature.vault.TitleCheck
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -43,6 +48,25 @@ class HomeSourcesTest {
 
     private val hidden = HiddenManga(InMemoryPreferenceStore(), mockk(relaxed = true))
     private val sourcePreferences = SourcePreferences(InMemoryPreferenceStore())
+    private val looked = Collections.synchronizedList(mutableListOf<Long>())
+
+    /** Every second one is for adults. */
+    private val details = mockk<UpdateMangaFromRemote> {
+        coEvery { details(any()) } answers {
+            val manga = firstArg<Manga>()
+            looked += manga.id
+            manga.copy(
+                genre = if (manga.url.last() in
+                    "02468"
+                ) {
+                    listOf("Comedy")
+                } else {
+                    listOf("Smut")
+                },
+                initialized = true,
+            )
+        }
+    }
     private val downloadedOnly = InMemoryPreferenceStore().getBoolean("downloaded", false)
 
     @BeforeEach
@@ -109,6 +133,7 @@ class HomeSourcesTest {
             downloadManager = mockk(),
             downloadCache = mockk(relaxed = true),
             hiddenManga = hidden,
+            titleCheck = TitleCheck(hidden, details),
         )
     }
 
@@ -117,7 +142,13 @@ class HomeSourcesTest {
 
     private fun test(vararg sources: HttpSource, block: suspend PagesViewModel.() -> Unit) = runBlocking<Unit> {
         withContext(Dispatchers.Main) {
-            viewModel(sources.toList()).apply { startDiscovery() }.block()
+            val viewModel = viewModel(sources.toList()).apply { startDiscovery() }
+            try {
+                viewModel.block()
+            } finally {
+                // Nothing may still use the main thread when it's taken away
+                viewModel.viewModelScope.coroutineContext.job.cancelAndJoin()
+            }
         }
     }
 
@@ -147,7 +178,7 @@ class HomeSourcesTest {
     @Test
     fun `sources for adults are only asked in private mode`() {
         hidden.pin.set("x")
-        hidden.rememberAdultSources((1L..12L).toList())
+        hidden.rememberSources((1L..12L).toList(), emptyList())
         test(*Array(20) { source(it + 1L) }) {
             await { it.tried == 8 }.sources.map { it.id }.shouldContainExactlyInAnyOrder((13L..20L).toList())
             (1L..12L).forEach { asked shouldNotContain it }
@@ -155,6 +186,34 @@ class HomeSourcesTest {
             await { it.sources.size == 20 && it.catalogs.keys.containsAll((1L..10L).toList()) }
             hidden.setPrivateMode(false)
             await { it.sources.size == 8 }.catalogs.keys.none { it <= 12 } shouldBe true
+        }
+    }
+
+    @Test
+    fun `what a source with both has is split between the main app and private mode`() {
+        hidden.pin.set("x")
+        hidden.rememberSources(emptyList(), listOf(1L))
+        test(source(1), source(2)) {
+            val main = await { it.catalogs.size == 2 && it.catalogs.getValue(1).popular.size == 2 }
+            main.catalogs.getValue(1).popular.map { it.title } shouldBe listOf("Popular 1 0", "Popular 1 2")
+            main.catalogs.getValue(2).popular.size shouldBe 3
+            looked.size shouldBe 6
+            hidden.setPrivateMode(true)
+            await { it.catalogs[1]?.popular?.map { manga -> manga.title } == listOf("Popular 1 1") }
+                .catalogs.getValue(2).popular.size shouldBe 3
+            // Nothing is looked up twice
+            looked.size shouldBe 6
+        }
+    }
+
+    @Test
+    fun `what was loaded before private mode was set up is sorted too`() {
+        hidden.rememberSources(emptyList(), listOf(1L))
+        test(source(1)) {
+            await { it.catalogs.size == 1 }.popular.size shouldBe 3
+            looked.size shouldBe 0
+            hidden.pin.set("x")
+            await { it.popular.size == 2 }
         }
     }
 

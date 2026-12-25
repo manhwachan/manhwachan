@@ -12,10 +12,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -97,6 +99,9 @@ abstract class SearchViewModel(
             )
     }
 
+    /** What to show of what a source found. */
+    protected open fun offered(titles: List<Manga>): Flow<List<Manga>> = flowOf(titles)
+
     private suspend fun getSelectedSources(): List<Source> {
         val enabledSources = getEnabledSources()
 
@@ -171,8 +176,10 @@ abstract class SearchViewModel(
                             .distinctBy { it.url }
                             .let { networkToLocalManga(it) }
 
-                        if (isActive) {
-                            updateItem(source, SearchItemResult.Success(titles))
+                        offered(titles).collect {
+                            if (isActive) {
+                                updateItem(source, SearchItemResult.Success(it))
+                            }
                         }
                     } catch (e: Exception) {
                         if (isActive) {

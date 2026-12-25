@@ -18,6 +18,19 @@ object AdultContent {
         "yuri", "incest", "fetish",
     )
 
+    // On a source that has both, these are enough
+    private val CLEAR_HINTS = UNSURE_GENRES + setOf(
+        "nudity", "nude", "sexual violence", "sexual abuse", "sex", "sex toys", "bondage", "bdsm", "netorare", "ntr",
+        "milf", "incest", "fetish", "ahegao", "big breasts", "large breasts", "blowjob", "creampie", "nakadashi",
+        "femdom", "futanari", "gangbang", "group sex", "threesome", "lolicon", "shotacon", "rape", "stockings",
+        "sole female", "sole male", "vanilla", "doujinshi", "full color hentai", "pornhwa", "semi-explicit",
+    )
+
+    private val NAME = Regex(
+        """(?<!\d)(18|19)(?!\d)|hentai|porn|xxx|nsfw|erotic|smut|lewd|ecchi|doujin|\badult|\bmilf|\bsex""",
+        RegexOption.IGNORE_CASE,
+    )
+
     private val TITLE = Regex(
         """[\[(【]\s*(r-?1[89]\+?|1[89]\+|\+18|nsfw|uncensored|hentai|19금|成人)\s*[])】]""",
         RegexOption.IGNORE_CASE,
@@ -38,4 +51,16 @@ object AdultContent {
     }
 
     fun isAdult(manga: Manga): Boolean = isAdult(manga.title, manga.genre, manga.description)
+
+    /**
+     * Whether something from a source that also has things for adults is surely not one of those. A source that says
+     * nothing about it leaves that open.
+     */
+    fun isForEveryone(title: String, genres: List<String>?, description: String? = null): Boolean {
+        val names = genres.orEmpty().map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        return names.isNotEmpty() && names.none { it in CLEAR_HINTS } && !isAdult(title, genres, description)
+    }
+
+    /** Whether a source only has things for adults, going by its name or address. */
+    fun isAdultName(name: String): Boolean = NAME.containsMatchIn(name)
 }

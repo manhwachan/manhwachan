@@ -28,4 +28,24 @@ class AdultContentTest {
         AdultContent.isAdult("A", emptyList(), "She was 18 and overslept on her first day.") shouldBe false
         AdultContent.isAdult("A", emptyList(), "An adult now, he returns after 118+ days.") shouldBe false
     }
+
+    @Test
+    fun `where there's both, only what surely isn't for adults is for everyone`() {
+        AdultContent.isForEveryone("A", listOf("Action", "Harem")) shouldBe true
+        AdultContent.isForEveryone("A", listOf("Action", "Mature")) shouldBe false
+        AdultContent.isForEveryone("A", listOf("Comedy", "Smut")) shouldBe false
+        AdultContent.isForEveryone("A [18+]", listOf("Comedy")) shouldBe false
+        AdultContent.isForEveryone("A", listOf(" ")) shouldBe false
+        AdultContent.isForEveryone("A", null) shouldBe false
+    }
+
+    @Test
+    fun `names of sources tell when that's all they have`() {
+        listOf("Toon18", "18Read", "HentaiPlace", "Adult Comics", "en.xxxtoons").forEach {
+            AdultContent.isAdultName(it) shouldBe true
+        }
+        listOf("Manga Hub", "Heroscans", "Read2018", "Essex Comics", "Scans 180").forEach {
+            AdultContent.isAdultName(it) shouldBe false
+        }
+    }
 }

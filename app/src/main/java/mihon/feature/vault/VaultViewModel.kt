@@ -27,6 +27,12 @@ class VaultViewModel(
 
     fun isHidden(manga: Manga): Flow<Boolean> = hiddenManga.rulesAsFlow().map { it.isHidden(manga) }
 
+    /** Whether all that a source has is private. */
+    fun isSourceHidden(id: Long): Flow<Boolean> = hiddenManga.rulesAsFlow().map { hiddenManga.isAdultSource(id) }
+
+    /** Makes a whole source private, or has it sorted manga by manga. */
+    fun moveSource(id: Long, toPrivate: Boolean) = hiddenManga.setSourceHidden(id, toPrivate)
+
     /** Between the main library and the private one. */
     fun move(ids: List<Long>, toPrivate: Boolean) {
         viewModelScope.launch { hiddenManga.decide(ids.mapNotNull { getManga.await(it) }, toPrivate) }

@@ -12,6 +12,18 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+## [Manhwa Chan v1.0.2.6] - 2026-12-25
+### Added
+- A tour of the app the first time you open it, on the real screens: what each page is, what search needs, and how to add sources
+- Each layout has a short tour of its own the first time you change to it, your own layout too
+- How it works, in the side menu: explains everything in words, and starts the tours again
+- Share my sources: a QR code and a link that give another phone the same sources. Add sources scans the code or takes the link
+- When everything on a source is 18+, or not everything is, you can say so in its menu
+
+### Changed
+- Sources that have both 18+ and other manga are sorted manga by manga: what's 18+ shows in private mode, the rest in the main app. Sources that are only 18+ stay in private mode
+- The side menu looks like the layout you use, and follows your own layout as you change it
+
 ## [Manhwa Chan v1.0.2.5] - 2026-12-25
 ### Added
 - Home shows what's new and picks for you from all of your sources, instead of only one. Picks go by the genres and sources in your library, and leave out what you already have

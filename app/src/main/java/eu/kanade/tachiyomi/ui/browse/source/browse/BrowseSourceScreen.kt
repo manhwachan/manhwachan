@@ -26,16 +26,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.browse.BrowseSourceContent
 import eu.kanade.presentation.browse.MissingSourceScreen
 import eu.kanade.presentation.browse.components.BrowseSourceToolbar
 import eu.kanade.presentation.browse.components.RemoveMangaDialog
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
+import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.manga.DuplicateMangaDialog
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
@@ -45,12 +48,16 @@ import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceViewModel.Listing
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import mihon.feature.migration.dialog.MigrateMangaDialog
+import mihon.feature.vault.MakePrivate
+import mihon.feature.vault.VaultScreen
+import mihon.feature.vault.VaultViewModel
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.Verified
@@ -105,9 +112,14 @@ data class BrowseSourceScreen(
         }
 
         val scope = rememberCoroutineScope()
+        val context = LocalContext.current
         val haptic = LocalHapticFeedback.current
         val uriHandler = LocalUriHandler.current
         val snackbarHostState = remember { SnackbarHostState() }
+
+        val vault = metroViewModel<VaultViewModel>()
+        val isAllPrivate by remember { vault.isSourceHidden(sourceId) }.collectAsState(null)
+        val isPrivateMode by vault.lock.isOpen.collectAsState()
 
         val onHelpClick = { uriHandler.openUri(LocalSource.HELP_URL) }
         val onWebViewClick = f@{
@@ -143,6 +155,29 @@ data class BrowseSourceScreen(
                         onHelpClick = onHelpClick,
                         onSettingsClick = { navigator.push(SourcePreferencesScreen(sourceId)) },
                         onSearch = viewModel::search,
+                        vaultAction = when {
+                            source !is HttpSource || isAllPrivate == null -> null
+                            isAllPrivate == false -> AppBar.OverflowAction(
+                                title = stringResource(MR.strings.vault_source_move),
+                                onClick = {
+                                    if (vault.lock.hasPin) {
+                                        vault.moveSource(sourceId, toPrivate = true)
+                                        context.toast(MR.strings.vault_source_moved)
+                                        if (!isPrivateMode) navigator.popUntilRoot()
+                                    } else {
+                                        navigator.push(VaultScreen(MakePrivate.Source(sourceId)))
+                                    }
+                                },
+                            )
+                            isPrivateMode -> AppBar.OverflowAction(
+                                title = stringResource(MR.strings.vault_source_sort),
+                                onClick = {
+                                    vault.moveSource(sourceId, toPrivate = false)
+                                    context.toast(MR.strings.vault_source_sorted)
+                                },
+                            )
+                            else -> null
+                        },
                     )
 
                     Row(

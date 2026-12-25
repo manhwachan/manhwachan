@@ -96,6 +96,8 @@ sealed interface Extension {
         val sources: List<Source>,
         override val hasUpdate: Boolean = false,
         val isObsolete: Boolean = false,
+        /** Older extensions only tell that there's something for adults, not whether that's all there is. */
+        val isWarningVague: Boolean = false,
         override val store: ExtensionStore? = null,
     ) : Installed
 

@@ -10,9 +10,12 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.Source
+import kotlinx.coroutines.flow.Flow
 import mihon.domain.vault.HiddenManga
+import mihon.feature.vault.TitleCheck
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
+import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
 
 @AssistedInject
@@ -26,6 +29,7 @@ class GlobalSearchViewModel(
     getManga: GetManga,
     preferences: SourcePreferences,
     private val hiddenManga: HiddenManga,
+    private val titleCheck: TitleCheck,
 ) : SearchViewModel(
     initialState = State(searchQuery = initialQuery),
     sourcePreferences = sourcePreferences,
@@ -59,5 +63,12 @@ class GlobalSearchViewModel(
         return super.getEnabledSources()
             .filter { rules.isSourceVisible(it.id) }
             .filter { state.value.sourceFilter != SourceFilter.PinnedOnly || "${it.id}" in pinnedSources }
+    }
+
+    override fun offered(titles: List<Manga>): Flow<List<Manga>> = titleCheck.offered(titles, atMost = MAX_LOOKUPS)
+
+    private companion object {
+        /** What was searched for is among the first, and looking up all that a hundred sources find takes long. */
+        const val MAX_LOOKUPS = 10
     }
 }

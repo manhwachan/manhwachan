@@ -86,6 +86,19 @@ class UpdateMangaFromRemote(
         }
     }
 
+    /** Fetches only the details, for something that the user didn't open. */
+    suspend fun details(manga: Manga): Manga = withContext(Dispatchers.IO) {
+        val source = sourceManager.getOrStub(manga.source)
+        val update = source.getMangaUpdate(
+            manga = manga.toSManga(),
+            chapters = emptyList(),
+            fetchDetails = true,
+            fetchChapters = false,
+        )
+        awaitUpdateFromSource(manga, update.manga, manualFetch = false)
+        mangaRepository.getMangaById(manga.id)
+    }
+
     private suspend fun awaitUpdateFromSource(
         localManga: Manga,
         remoteManga: SManga,

@@ -32,6 +32,8 @@ Nothing private or 18+ goes into your profile, twin entry, recap or shared libra
 
 A photo you upload is cut to a small square on your device first, which also leaves out where and when it was taken.
 
+The camera is only used when you choose to scan a QR code with sources. The code is read on your device, and no picture is kept.
+
 ## Removing it
 
 - **More → Profile → Edit profile → Delete profile** removes the profile, its pictures, the username and the twin entry.

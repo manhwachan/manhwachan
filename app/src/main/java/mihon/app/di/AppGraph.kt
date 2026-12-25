@@ -48,6 +48,7 @@ import mihon.core.metro.IsDebugBuild
 import mihon.domain.extension.interactor.GetExtensionStoreCountAsFlow
 import mihon.domain.extension.repository.ExtensionStoreRepository
 import mihon.domain.vault.HiddenManga
+import mihon.feature.guide.Tour
 import mihon.feature.restore.RestorePointWorker
 import mihon.feature.sync.RedownloadWorker
 import mihon.feature.sync.SyncBindings
@@ -113,6 +114,7 @@ interface AppGraph : ViewModelGraph {
     val syncPreferences: SyncPreferences
     val vaultLock: VaultLock
     val hiddenManga: HiddenManga
+    val tour: Tour
     val cloudConfig: CloudConfig
     val readTogether: ReadTogether
 

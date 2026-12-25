@@ -36,6 +36,7 @@ fun BrowseSourceToolbar(
     onHelpClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onSearch: (String) -> Unit,
+    vaultAction: AppBar.OverflowAction? = null,
     scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
     // Avoid capturing unstable source in actions lambda
@@ -83,6 +84,7 @@ fun BrowseSourceToolbar(
                             ),
                         )
                     }
+                    vaultAction?.let(::add)
                     if (isConfigurableSource) {
                         add(
                             AppBar.OverflowAction(

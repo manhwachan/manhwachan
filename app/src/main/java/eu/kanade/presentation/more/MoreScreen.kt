@@ -5,7 +5,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.model.AccountStyle
 import eu.kanade.domain.ui.model.HomeTab
@@ -33,7 +32,6 @@ import mihon.icons.materialsymbols.rounded.QueryStats
 import mihon.icons.materialsymbols.rounded.Settings
 import mihon.icons.materialsymbols.rounded.Storage
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
-import tachiyomi.core.common.Constants
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -63,8 +61,8 @@ fun MoreScreen(
     onClickDataAndStorage: () -> Unit,
     onClickSettings: () -> Unit,
     onClickAbout: () -> Unit,
+    onClickGuide: () -> Unit,
 ) {
-    val uriHandler = LocalUriHandler.current
     val style = LocalAppLayout.current.account
 
     Scaffold { contentPadding ->
@@ -264,9 +262,9 @@ fun MoreScreen(
             }
             item {
                 MoreItem(
-                    title = stringResource(MR.strings.label_help),
+                    title = stringResource(MR.strings.guide),
                     icon = MaterialSymbols.AutoMirroredRounded.Help,
-                    onPreferenceClick = { uriHandler.openUri(Constants.URL_HELP) },
+                    onPreferenceClick = onClickGuide,
                 )
             }
         }

@@ -58,6 +58,7 @@ import java.io.Serializable
 sealed interface MakePrivate : Serializable {
     data class Entries(val ids: List<Long>) : MakePrivate
     data class Library(val id: Long, val name: String) : MakePrivate
+    data class Source(val id: Long) : MakePrivate
 }
 
 /**
@@ -91,10 +92,23 @@ class VaultScreen(private val then: MakePrivate? = null) : Screen() {
                         when (then) {
                             is MakePrivate.Entries -> viewModel.move(then.ids, toPrivate = true)
                             is MakePrivate.Library -> viewModel.moveCategory(then.id, then.name, toPrivate = true)
+                            is MakePrivate.Source -> viewModel.moveSource(then.id, toPrivate = true)
                             null -> if (!wasOpen) viewModel.enterPin(pin) {}
                         }
-                        if (then != null) context.toast(MR.strings.vault_moved)
-                        if (then is MakePrivate.Entries) navigator.popUntilRoot() else navigator.pop()
+                        if (then != null) {
+                            context.toast(
+                                if (then is MakePrivate.Source) {
+                                    MR.strings.vault_source_moved
+                                } else {
+                                    MR.strings.vault_moved
+                                },
+                            )
+                        }
+                        if (then is MakePrivate.Entries || then is MakePrivate.Source) {
+                            navigator.popUntilRoot()
+                        } else {
+                            navigator.pop()
+                        }
                     }
                 }
             } else {

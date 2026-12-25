@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import mihon.feature.guide.GuideScreen
 import mihon.feature.recap.RecapScreen
 import mihon.feature.social.FriendsScreen
 import mihon.feature.social.Profile
@@ -102,6 +103,7 @@ data object MoreTab : Tab {
             onClickDataAndStorage = { navigator.push(SettingsScreen(SettingsScreen.Destination.DataAndStorage)) },
             onClickSettings = { navigator.push(SettingsScreen()) },
             onClickAbout = { navigator.push(SettingsScreen(SettingsScreen.Destination.About)) },
+            onClickGuide = { navigator.push(GuideScreen()) },
         )
     }
 }

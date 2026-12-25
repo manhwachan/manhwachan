@@ -18,7 +18,8 @@ import tachiyomi.domain.manga.repository.MangaRepository
  * Splits the manga in two: those that anyone may see, and the private ones, which only show up in private mode. All of
  * them are updated, backed up and synced alike.
  *
- * What's for adults is private by itself once private mode has been set up, unless the user moved it.
+ * What's for adults is private by itself once private mode has been set up, unless the user moved it. Sources that
+ * only have that are private as a whole. Those that have both are sorted manga by manga.
  */
 @Inject
 @SingleIn(AppScope::class)
@@ -31,8 +32,13 @@ class HiddenManga(
     private val shown = preferenceStore.getStringSet(SHOWN_KEY, emptySet())
     private val hiddenCategories = preferenceStore.getStringSet(CATEGORIES_KEY, emptySet())
 
+    // Also what the user decided, about all that a source has
+    private val hiddenSources = preferenceStore.getStringSet(HIDDEN_SOURCES_KEY, emptySet())
+    private val sortedSources = preferenceStore.getStringSet(SORTED_SOURCES_KEY, emptySet())
+
     // Kept for when the extension is gone but what was read with it is still in the history
     private val adultSources = preferenceStore.getStringSet(Preference.appStateKey("adult_sources"), emptySet())
+    private val mixedSources = preferenceStore.getStringSet(Preference.appStateKey("mixed_sources"), emptySet())
 
     /** Empty until private mode has been set up. Belongs to the lock, and isn't part of backups. */
     val pin: Preference<String> = preferenceStore.getString(Preference.appStateKey("vault_pin"), "")
@@ -48,33 +54,73 @@ class HiddenManga(
     class Rules internal constructor(
         private val hidden: Set<String>,
         private val shown: Set<String>,
-        private val adultSources: Set<String>,
+        private val sources: SourceRules,
         private val isSetUp: Boolean,
         val isPrivateMode: Boolean,
     ) {
-        internal val isUsed = isSetUp || hidden.isNotEmpty() || isPrivateMode
+        val isUsed = isSetUp || hidden.isNotEmpty() || sources.hidden.isNotEmpty() || isPrivateMode
 
         fun isHidden(manga: Manga): Boolean {
             val key = key(manga.source, manga.url)
             return when {
                 key in hidden -> true
                 key in shown -> false
-                else -> isSetUp && (manga.source.toString() in adultSources || AdultContent.isAdult(manga))
+                isSourceHidden(manga.source) -> true
+                !isSetUp -> false
+                isSorted(manga.source) -> !manga.hasDetails() || !manga.isForEveryone()
+                else -> AdultContent.isAdult(manga)
             }
+        }
+
+        /** Whether its details have to be looked up first to tell on which side it belongs. */
+        fun isUnsure(manga: Manga): Boolean {
+            val key = key(manga.source, manga.url)
+            return isSorted(manga.source) && !manga.hasDetails() && key !in hidden && key !in shown &&
+                !AdultContent.isAdult(manga)
         }
 
         /** Whether it belongs to what the app shows now. */
         fun isVisible(manga: Manga): Boolean = isHidden(manga) == isPrivateMode
 
-        fun isSourceVisible(id: Long): Boolean = isPrivateMode || !isSetUp || id.toString() !in adultSources
+        /**
+         * Whether to offer it when browsing and searching. In private mode that's everything, except for what sources
+         * that have both show in the main app.
+         */
+        fun isOffered(manga: Manga): Boolean =
+            if (isPrivateMode) !isSorted(manga.source) || isHidden(manga) else !isHidden(manga)
+
+        fun isSourceVisible(id: Long): Boolean = isPrivateMode || !isSourceHidden(id)
+
+        /** Whether what this source has is sorted manga by manga. */
+        fun isSorted(source: Long): Boolean = isSetUp && sources.isMixed(source)
+
+        private fun isSourceHidden(id: Long) =
+            id.toString() in sources.hidden || (isSetUp && sources.isAdult(id))
     }
 
-    fun rules() = Rules(hidden.get(), shown.get(), adultSources.get(), pin.isSet(), isPrivateMode.value)
+    /** [adult] and [mixed] as far as the extensions tell, the others are up to the user. */
+    internal class SourceRules(
+        val hidden: Set<String>,
+        private val sorted: Set<String>,
+        private val adult: Set<String>,
+        private val mixed: Set<String>,
+    ) {
+        fun isAdult(id: Long) = id.toString().let { it in hidden || (it in adult && it !in sorted) }
+
+        fun isMixed(id: Long) = !isAdult(id) && id.toString().let { it in mixed || it in adult }
+    }
+
+    private fun sourceRules() =
+        SourceRules(hiddenSources.get(), sortedSources.get(), adultSources.get(), mixedSources.get())
+
+    fun rules() = Rules(hidden.get(), shown.get(), sourceRules(), pin.isSet(), isPrivateMode.value)
 
     fun rulesAsFlow(): Flow<Rules> = combine(
         hidden.changes(),
         shown.changes(),
-        adultSources.changes(),
+        combine(
+            listOf(hiddenSources, sortedSources, adultSources, mixedSources).map { it.changes() },
+        ) {},
         pin.changes(),
         isPrivateMode,
     ) { _, _, _, _, _ -> rules() }
@@ -108,12 +154,40 @@ class HiddenManga(
 
     fun hiddenCategoriesAsFlow(): Flow<Set<String>> = hiddenCategories.changes()
 
-    fun rememberAdultSources(ids: Collection<Long>) {
-        val names = ids.map { it.toString() }
-        if (!adultSources.get().containsAll(names)) adultSources.getAndSet { it + names }
+    /**
+     * @param adult the sources that only have things for adults.
+     * @param mixed those that have both.
+     */
+    @Synchronized
+    fun rememberSources(adult: Collection<Long>, mixed: Collection<Long>) {
+        val adultNames = adult.mapTo(HashSet()) { it.toString() }
+        val mixedNames = mixed.mapTo(HashSet()) { it.toString() } - adultNames
+        val allAdult = adultSources.get() - mixedNames + adultNames
+        val allMixed = mixedSources.get() - adultNames + mixedNames
+        // In this order, so that none is in neither for a moment
+        if (allMixed != mixedSources.get()) mixedSources.set(allMixed + mixedSources.get())
+        if (allAdult != adultSources.get()) adultSources.set(allAdult)
+        if (allMixed != mixedSources.get()) mixedSources.set(allMixed)
     }
 
-    fun isAdultSource(id: Long): Boolean = id.toString() in adultSources.get()
+    /** Makes all that a source has private, or has it sorted manga by manga if there's anything for adults. */
+    @Synchronized
+    fun setSourceHidden(id: Long, isHidden: Boolean) {
+        val name = id.toString()
+        hiddenSources.getAndSet { if (isHidden) it + name else it - name }
+        sortedSources.getAndSet { if (isHidden) it - name else it + name }
+    }
+
+    fun isAdultSource(id: Long): Boolean = sourceRules().isAdult(id)
+
+    fun isMixedSource(id: Long): Boolean = sourceRules().isMixed(id)
+
+    /** Whether it's for adults, whatever the user decided about it. For what others get to see. */
+    fun isForAdults(source: Long, title: String, genres: List<String>?, description: String? = null): Boolean = when {
+        isAdultSource(source) -> true
+        isMixedSource(source) -> !AdultContent.isForEveryone(title, genres, description)
+        else -> AdultContent.isAdult(title, genres, description)
+    }
 
     /** The ids of all private manga that are in the library or the history. */
     suspend fun ids(): Set<Long> {
@@ -141,10 +215,18 @@ class HiddenManga(
         private const val HIDDEN_KEY = "vault_manga"
         private const val SHOWN_KEY = "vault_shown"
         private const val CATEGORIES_KEY = "vault_categories"
+        private const val HIDDEN_SOURCES_KEY = "vault_sources"
+        private const val SORTED_SOURCES_KEY = "vault_sorted_sources"
 
         /** Restoring a backup adds to these, since what's private now has to stay that way. */
-        val PREFERENCE_KEYS = setOf(HIDDEN_KEY, SHOWN_KEY, CATEGORIES_KEY)
+        val PREFERENCE_KEYS = setOf(HIDDEN_KEY, SHOWN_KEY, CATEGORIES_KEY, HIDDEN_SOURCES_KEY)
 
         private fun key(source: Long, url: String) = "$source|$url"
+
+        /** Coming by in a list again takes [Manga.initialized] back, but not what was loaded. */
+        private fun Manga.hasDetails() =
+            initialized || (!genre.isNullOrEmpty() && !description.isNullOrBlank())
+
+        private fun Manga.isForEveryone() = AdultContent.isForEveryone(title, genre, description)
     }
 }

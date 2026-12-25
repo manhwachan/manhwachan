@@ -4,7 +4,6 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.extension.ExtensionManager
-import mihon.domain.vault.AdultContent
 import mihon.domain.vault.HiddenManga
 import tachiyomi.domain.history.model.ReadChapter
 import tachiyomi.domain.history.repository.HistoryRepository
@@ -24,12 +23,11 @@ class ShareableReadingImpl(
     private val extensionManager: ExtensionManager,
 ) : ShareableReading {
     override suspend fun since(time: Instant): List<ReadChapter> {
-        hiddenManga.rememberAdultSources(extensionManager.adultSources())
+        extensionManager.adultSources().rememberIn(hiddenManga)
         val hidden = hiddenManga.ids()
         return historyRepository.getReadSince(time).filterNot {
             it.cover.mangaId in hidden ||
-                hiddenManga.isAdultSource(it.cover.sourceId) ||
-                AdultContent.isAdult(it.title, it.genres)
+                hiddenManga.isForAdults(it.cover.sourceId, it.title, it.genres)
         }
     }
 }

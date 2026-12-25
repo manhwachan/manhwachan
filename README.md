@@ -48,11 +48,17 @@ Built on [Mihon](https://github.com/mihonapp/mihon), and open source like it.
 
 **Private mode**
 - A button at the top and a PIN open a dark side of the app, with its own library, history and updates.
-- 18+ manga move there by themselves. You can move any manga, or a whole category, in or out.
+- 18+ manga move there by themselves. Sources that have both are sorted manga by manga. You can move any manga, or a
+  whole category, in or out.
 - Nothing in it shows in your library, widgets, notifications, recap or profile.
 
 **Extensions**
 - Paste the address of an extension store, and everything in your languages is installed inside of the app.
+- Share your sources with another phone as a QR code or a link.
+
+**Easy to start with**
+- A short tour on the real screens, and one for each layout the first time you use it. How it works, in the side menu,
+  has it all in words.
 
 **Looks**
 - Mihon's own layout by default, a Mangazone style, a Webtoon style, or one you put together yourself.

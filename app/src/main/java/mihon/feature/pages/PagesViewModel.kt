@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -39,6 +40,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import mihon.domain.manga.model.toDomainManga
 import mihon.domain.vault.HiddenManga
+import mihon.feature.vault.TitleCheck
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.history.interactor.GetHistory
@@ -92,6 +94,7 @@ class PagesViewModel(
     private val downloadManager: DownloadManager,
     downloadCache: DownloadCache,
     private val hiddenManga: HiddenManga,
+    private val titleCheck: TitleCheck,
 ) : ViewModel() {
 
     val shelf: StateFlow<Shelf> = combine(
@@ -108,10 +111,14 @@ class PagesViewModel(
     private val mutableDiscovery = MutableStateFlow(Discovery())
 
     /** Without what belongs to the other side of private mode. */
-    val discovery: StateFlow<Discovery> = combine(mutableDiscovery, hiddenManga.rulesAsFlow()) { all, rules ->
+    val discovery: StateFlow<Discovery> = combine(
+        mutableDiscovery,
+        hiddenManga.rulesAsFlow(),
+        titleCheck.verdictsAsFlow(),
+    ) { all, rules, verdicts ->
         val sources = all.sources.filter { rules.isSourceVisible(it.id) }
         val ids = sources.mapTo(HashSet()) { it.id }
-        fun List<Manga>.shown() = if (rules.isPrivateMode) this else filterNot { rules.isHidden(it) }
+        fun List<Manga>.shown() = filter(verdicts::isOffered)
         all.copy(
             sources = sources,
             catalogs = all.catalogs.filterKeys { it in ids }
@@ -136,6 +143,10 @@ class PagesViewModel(
     fun startDiscovery() {
         if (hasStarted) return
         hasStarted = true
+        // What was loaded before private mode was set up, or before a source was known to have things for adults
+        viewModelScope.launch {
+            hiddenManga.rulesAsFlow().drop(1).collect { mutableDiscovery.value.catalogs.values.forEach(::lookUp) }
+        }
         viewModelScope.launch {
             homeSources().collect { sources ->
                 val ids = sources.mapTo(HashSet()) { it.id }
@@ -163,6 +174,8 @@ class PagesViewModel(
         if (!asked.add(sourceId)) return
         loads.launch {
             val catalog = slots.withPermit { sourceManager.get(sourceId)?.let { catalog(it) } }
+            // Mostly known by the time it shows up, so that little is added in between later on
+            if (catalog != null) withTimeoutOrNull(MAX_LOOKUP_WAIT) { lookUp(catalog).join() }
             // Uninstalled or hidden in the meantime
             if (sourceId !in asked) return@launch
             mutableDiscovery.update {
@@ -183,9 +196,17 @@ class PagesViewModel(
     fun refresh() {
         loads.coroutineContext.cancelChildren()
         asked.clear()
+        titleCheck.retryFailed()
         mutableDiscovery.update { Discovery(it.sources, round = it.round + 1) }
         mutableIsRefreshing.value = mutableDiscovery.value.sources.isNotEmpty()
         loadMore()
+    }
+
+    /** Finds out which of the first ones are for adults, on sources that have both. */
+    private fun lookUp(catalog: Catalog): Job = loads.launch {
+        titleCheck.look(
+            (catalog.latest.take(MAX_LOOKUPS) + catalog.popular.take(MAX_LOOKUPS)).distinctBy { it.id },
+        )
     }
 
     suspend fun chapterToContinue(history: HistoryWithRelations): Chapter? =
@@ -225,6 +246,7 @@ class PagesViewModel(
             .filter { it.lang in languages && it.id.toString() !in disabled && rules.isSourceVisible(it.id) }
             .sortedWith(
                 compareByDescending<HttpSource> { rules.isPrivateMode && hiddenManga.isAdultSource(it.id) }
+                    .thenByDescending { rules.isPrivateMode && hiddenManga.isMixedSource(it.id) }
                     .thenByDescending { it.id == lastUsed }
                     .thenByDescending { it.id.toString() in pinned }
                     .thenByDescending { inLibrary[it.id] ?: 0 }
@@ -266,5 +288,9 @@ class PagesViewModel(
         /** Sources tried by themselves when those before them had nothing. */
         const val MAX_TRIED = 30
         val MAX_WAIT = 25.seconds
+
+        /** Of each list. More than fits in a row. */
+        const val MAX_LOOKUPS = 12
+        val MAX_LOOKUP_WAIT = 8.seconds
     }
 }

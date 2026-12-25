@@ -442,6 +442,7 @@ internal object ExtensionLoader {
             libVersion = libVersion,
             lang = lang,
             contentWarning = contentWarning,
+            isWarningVague = !metaData.containsKey(METADATA_CONTENT_WARNING),
             sources = sources,
             pkgFactory = metaData.getString(METADATA_SOURCE_FACTORY),
             isShared = extensionInfo.isShared,

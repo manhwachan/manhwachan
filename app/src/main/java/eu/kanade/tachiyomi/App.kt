@@ -184,7 +184,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         scope.launch(Dispatchers.Default) {
             extensionManager.value.loadedExtensionsFlow.collect {
-                graph.hiddenManga.rememberAdultSources(extensionManager.value.adultSources())
+                extensionManager.value.adultSources().rememberIn(graph.hiddenManga)
             }
         }
 
