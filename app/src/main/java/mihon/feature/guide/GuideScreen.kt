@@ -83,6 +83,7 @@ class GuideScreen : Screen() {
                 },
                 onAddSources = { navigator.push(ImportExtensionsScreen()) },
                 onShareSources = { navigator.push(ShareSourcesScreen()) },
+                onEpisode = { navigator.push(EpisodeScreen()) },
                 onHelp = { uriHandler.openUri(Constants.URL_HELP) },
                 contentPadding = contentPadding,
             )
@@ -110,6 +111,7 @@ internal fun GuideContent(
     onStart: (TourKind) -> Unit,
     onAddSources: () -> Unit,
     onShareSources: () -> Unit,
+    onEpisode: () -> Unit,
     onHelp: () -> Unit,
     contentPadding: PaddingValues,
 ) {
@@ -126,6 +128,9 @@ internal fun GuideContent(
         }
         OutlinedButton(onClick = { onStart(TourKind.LAYOUT) }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(MR.strings.guide_tour_layout, stringResource(preset.titleRes)))
+        }
+        OutlinedButton(onClick = onEpisode, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(MR.strings.episode))
         }
 
         Heading(MR.strings.guide_start)

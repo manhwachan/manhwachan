@@ -12,6 +12,13 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+## [Manhwa Chan v1.0.2.7] - 2026-12-25
+### Added
+- A short manhwa of our own to read the first time you open the app. It's under How it works in the side menu too
+
+### Changed
+- The twelve characters for your profile are drawn anew
+
 ## [Manhwa Chan v1.0.2.6] - 2026-12-25
 ### Added
 - A tour of the app the first time you open it, on the real screens: what each page is, what search needs, and how to add sources

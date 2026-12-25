@@ -1640,6 +1640,9 @@
     <string name="tour_layout_webtoon">Big covers, episodes with pictures and your series in one list. Some pages have other names here, so let\'s go through them.</string>
     <string name="tour_layout_custom">This is the layout you put together. Here\'s where everything ended up.</string>
     <string name="tour_layout_done_text">You can change the layout any time under Colors and layout, and see this again under How it works. Both are in the side menu.</string>
+    <string name="episode">Read our short manhwa</string>
+    <string name="episode_description">Moonlit Courier, a short manhwa: a courier leaps over the roofs at night with a parcel that moves by itself, fights off men in crow masks, and dives after the parcel when it falls. Something inside sees them. To be continued.</string>
+    <string name="episode_start">Set up the app</string>
     <string name="guide">How it works</string>
     <string name="guide_tour_info">Take the tour on the real screens, or read it all here.</string>
     <string name="guide_tour">Show me around</string>

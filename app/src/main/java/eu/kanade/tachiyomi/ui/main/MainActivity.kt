@@ -109,6 +109,7 @@ import mihon.app.di.appGraph
 import mihon.core.metro.metroGraph
 import mihon.core.migration.Migrator
 import mihon.domain.database.repository.DatabaseRepository
+import mihon.feature.guide.EpisodeScreen
 import mihon.feature.sharing.SharedLibraryScreen
 import mihon.feature.sync.WelcomeScreen
 import tachiyomi.core.common.Constants
@@ -424,8 +425,9 @@ class MainActivity : BaseActivity() {
             if (offersAccount && !account.shownWelcome.get() && navigator.items.none { it is WelcomeScreen }) {
                 navigator.push(WelcomeScreen())
             }
-            if (!preferences.shownOnboardingFlow.get() && navigator.lastItem !is OnboardingScreen) {
-                navigator.push(OnboardingScreen())
+            if (!preferences.shownOnboardingFlow.get() && navigator.items.none { it is OnboardingScreen }) {
+                // Something to read comes first, then the setup
+                navigator.push(listOf(OnboardingScreen(), EpisodeScreen(first = true)))
             }
         }
     }
