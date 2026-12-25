@@ -47,6 +47,7 @@ import kotlinx.serialization.protobuf.ProtoBuf
 import mihon.core.metro.IsDebugBuild
 import mihon.domain.extension.interactor.GetExtensionStoreCountAsFlow
 import mihon.domain.extension.repository.ExtensionStoreRepository
+import mihon.domain.vault.HiddenManga
 import mihon.feature.restore.RestorePointWorker
 import mihon.feature.sync.RedownloadWorker
 import mihon.feature.sync.SyncBindings
@@ -54,6 +55,7 @@ import mihon.feature.sync.SyncPreferences
 import mihon.feature.sync.SyncWorker
 import mihon.feature.sync.cloud.CloudConfig
 import mihon.feature.together.ReadTogether
+import mihon.feature.vault.VaultLock
 import nl.adaptivity.xmlutil.serialization.XML
 import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.category.interactor.GetCategories
@@ -109,6 +111,8 @@ interface AppGraph : ViewModelGraph {
     val downloadPreferences: DownloadPreferences
 
     val syncPreferences: SyncPreferences
+    val vaultLock: VaultLock
+    val hiddenManga: HiddenManga
     val cloudConfig: CloudConfig
     val readTogether: ReadTogether
 

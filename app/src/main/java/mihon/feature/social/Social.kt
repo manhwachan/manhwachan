@@ -11,14 +11,18 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import mihon.feature.sync.cloud.CloudException
 import mihon.feature.sync.cloud.CloudRecord
 import mihon.feature.sync.cloud.RecordWrite
 import mihon.feature.sync.cloud.RecordsApi
+import mihon.feature.vault.ShareableReading
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
-import tachiyomi.domain.history.repository.HistoryRepository
+import tachiyomi.domain.history.model.ReadChapter
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -48,9 +52,21 @@ private data class Chat(
     val updatedAt: String = "",
 )
 
+@OptIn(ExperimentalSerializationApi::class)
 @Immutable
 @Serializable
-data class Message(val from: String = "", val text: String = "", val createdAt: String = "")
+data class Message(
+    val from: String = "",
+    /** Says what [image] is for apps from before there were any. */
+    val text: String = "",
+    val createdAt: String = "",
+    /** Whether there's an image by the same id. Left out if not, as older rules expect. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val image: Boolean = false,
+    @Transient val id: String = "",
+)
+
+@Serializable
+private data class StoredImage(val from: String = "", val data: String = "")
 
 @Serializable
 private data class Report(
@@ -69,7 +85,18 @@ enum class ReportReason { SPAM, RUDE, INAPPROPRIATE, OTHER }
 data class Contact(val person: Person, val relation: Relation)
 
 @Immutable
-data class Conversation(val person: Person, val last: String, val isMine: Boolean)
+data class Conversation(
+    val person: Person,
+    val last: String,
+    val isMine: Boolean,
+    val lastId: String = "",
+    val updatedAt: String = "",
+) {
+    fun isUnread(seen: Set<String>) = !isMine && seenMessage(person.id, lastId) !in seen
+}
+
+/** How a message is remembered as seen. */
+internal fun seenMessage(personId: String, messageId: String) = "$personId/$messageId"
 
 @Immutable
 data class Circle(
@@ -83,7 +110,8 @@ data class Circle(
 @SingleIn(AppScope::class)
 class Social(
     private val records: RecordsApi,
-    private val historyRepository: HistoryRepository,
+    private val shareableReading: ShareableReading,
+    private val coverPictures: CoverPictures,
     preferenceStore: PreferenceStore,
 ) {
     /** The account whose profile has to be kept up to date with what's read, so that others don't cost a request. */
@@ -94,6 +122,18 @@ class Social(
     /** Null until [load], and as long as the account has none. */
     val profile = mutableProfile.asStateFlow()
 
+    private val mutableShowcase = MutableStateFlow(Showcase())
+
+    /** What goes with [profile], after [loadShowcase]. */
+    val showcase = mutableShowcase.asStateFlow()
+
+    suspend fun loadShowcase() {
+        mutableShowcase.value = showcase(records.userId()) ?: Showcase()
+    }
+
+    /** Null if there is none, or this account can't see it. */
+    suspend fun showcase(id: String): Showcase? = records.get("showcases/$id", Showcase.serializer())?.value
+
     suspend fun load(): Person? {
         val id = records.userId()
         if (mutableProfile.value?.id != id) mutableProfile.value = null
@@ -103,9 +143,13 @@ class Social(
         return profile
     }
 
-    /** @throws CloudException.Conflict if someone else has the handle. */
-    suspend fun save(edited: Profile) {
+    /**
+     * @param change what's different in the showcase, null to leave it alone.
+     * @throws CloudException.Conflict if someone else has the handle.
+     */
+    suspend fun save(edited: Profile, change: (Showcase.() -> Showcase)? = { this }) {
         val id = records.userId()
+        val showcase = change?.let { (showcase(id) ?: Showcase()).it().withShelf(edited.showSeries) }
         val old = records.get("profiles/$id", Profile.serializer())?.value
         val compared = edited.copy(
             name = edited.name.trim().take(Profile.NAME_LENGTH),
@@ -129,8 +173,10 @@ class Social(
                     RecordWrite.Delete("twins/$id")
                 },
             )
+            if (showcase != null) add(RecordWrite.Set("showcases/$id", Showcase.serializer(), showcase))
         }
         records.commit(writes)
+        if (showcase != null) mutableShowcase.value = showcase
         mutableProfile.value = Person(id, profile)
         sharedBy.set(id)
     }
@@ -141,7 +187,54 @@ class Social(
         if (shared.isEmpty() || shared != records.userId()) return
         val stored = records.get("profiles/$shared", Profile.serializer())?.value ?: return
         val current = stored.withCurrentReading()
-        if (current.asShown() != stored) save(current)
+        if (current.asShown() != stored) save(current, change = null)
+        if (stored.showSeries) {
+            val showcase = showcase(shared) ?: Showcase()
+            // All of the covers are stored again each time, so not after every chapter
+            if (showcase.isOutdated(shelf(readInPastYear(), showcase.titles.take(showcase.pinned)))) {
+                changeShowcase { this }
+            }
+        }
+    }
+
+    private fun Showcase.isOutdated(shelf: List<ShelfItem>) =
+        shelf.map { it.title }.toSet() != titles.toSet() || shelf.sumOf { it.chapters } >= counts.sum() + 20
+
+    suspend fun changeShowcase(change: Showcase.() -> Showcase) {
+        val id = records.userId()
+        val showsSeries = records.get("profiles/$id", Profile.serializer())?.value?.showSeries ?: return
+        val showcase = (showcase(id) ?: Showcase()).change().withShelf(showsSeries)
+        records.commit(listOf(RecordWrite.Set("showcases/$id", Showcase.serializer(), showcase)))
+        mutableShowcase.value = showcase
+    }
+
+    /** Puts [title] first on the profile, or back with the others. */
+    suspend fun pin(title: String) = changeShowcase {
+        val before = titles.take(pinned)
+        val after = if (title in before) before - title else (before + title).takeLast(Showcase.MAX_PINNED)
+        copy(titles = after + (titles - after.toSet()), pinned = after.size, counts = emptyList(), covers = "")
+    }
+
+    private suspend fun Showcase.withShelf(isShown: Boolean): Showcase {
+        val trimmed = copy(status = status.trim().take(Showcase.STATUS_LENGTH))
+        if (!isShown) return trimmed.copy(titles = emptyList(), counts = emptyList(), covers = "", pinned = 0)
+        val pins = titles.take(pinned)
+        val shelf = shelf(readInPastYear(), pins)
+        val known = items().filter { it.cover.isNotEmpty() }.associate { it.title to it.cover }
+        val covers = coroutineScope {
+            shelf.map { async { known[it.title] ?: coverPictures.of(it.cover) } }.awaitAll()
+        }
+        return trimmed.copy(
+            titles = shelf.map { it.title },
+            counts = shelf.map { it.chapters },
+            covers = covers.joinToString("\n"),
+            pinned = shelf.count { it.title in pins },
+        )
+    }
+
+    private suspend fun readInPastYear(): List<ReadChapter> {
+        val since = ZonedDateTime.now(ZoneId.systemDefault()).minusYears(1).toInstant().toKotlinInstant()
+        return shareableReading.since(since)
     }
 
     suspend fun delete() {
@@ -152,16 +245,17 @@ class Social(
                 if (handle.isNotEmpty()) add(RecordWrite.Delete("handles/$handle"))
                 add(RecordWrite.Delete("profiles/$id"))
                 add(RecordWrite.Delete("twins/$id"))
+                add(RecordWrite.Delete("showcases/$id"))
             },
         )
         mutableProfile.value = null
+        mutableShowcase.value = Showcase()
         sharedBy.set("")
     }
 
     private suspend fun Profile.withCurrentReading(): Profile = withContext(Dispatchers.Default) {
         val zone = ZoneId.systemDefault()
-        val since = ZonedDateTime.now(zone).minusYears(1).toInstant().toKotlinInstant()
-        withReading(historyRepository.getReadSince(since), zone, LocalDate.now(zone))
+        withReading(readInPastYear(), zone, LocalDate.now(zone))
     }
 
     /** Returns null for someone who doesn't exist, or doesn't let this account see them. */
@@ -262,10 +356,28 @@ class Social(
                 .map { Contact(people.getValue(it.members.other()), it.relation(me)) }
                 .sortedBy { it.person.profile.name.lowercase() },
             conversations = chats.map {
-                Conversation(people.getValue(it.members.other()), it.last, isMine = it.lastFrom == me)
+                Conversation(
+                    person = people.getValue(it.members.other()),
+                    last = it.last,
+                    isMine = it.lastFrom == me,
+                    lastId = it.lastId,
+                    updatedAt = it.updatedAt,
+                )
             },
             blocked = blocked.map { Person(it.id, Profile(name = it.value.name)) },
         )
+    }
+
+    /** How many conversations have something new. Leaves out who they are with, to cost less than [circle]. */
+    suspend fun unread(seen: Set<String>): Int = coroutineScope {
+        val me = records.userId()
+        val blockedAsync = async { blocks().mapTo(HashSet()) { it.id } }
+        val chats = records.list("chats", Chat.serializer(), limit = 200, "members" to listOf(me)).map { it.value }
+        val blocked = blockedAsync.await()
+        chats.count { chat ->
+            val other = chat.members.first { it != me }
+            other !in blocked && chat.lastFrom != me && seenMessage(other, chat.lastId) !in seen
+        }
     }
 
     /** Everyone who agreed to be found and likes something that this account likes, the closest first. */
@@ -294,17 +406,25 @@ class Social(
     /** The latest messages with [id], oldest first. */
     suspend fun messages(id: String): List<Message> =
         records.list("chats/${pair(records.userId(), id)}/messages", Message.serializer(), 100, newestBy = "createdAt")
-            .map { it.value }
+            .map { it.value.copy(id = it.id) }
             .reversed()
 
+    /** The image of a message, as text. */
+    suspend fun image(id: String, messageId: String): String? =
+        records.get("chats/${pair(records.userId(), id)}/images/$messageId", StoredImage.serializer())?.value?.data
+
     /** @throws CloudException.Conflict when saying hi for a second time to someone who isn't a friend. */
-    suspend fun send(id: String, text: String, isFriend: Boolean) {
+    suspend fun send(id: String, text: String, isFriend: Boolean, image: ChatImage? = null) {
         val me = records.userId()
         val chat = pair(me, id)
-        val message = Message(from = me, text = text.trim().take(MESSAGE_LENGTH))
+        val message = Message(from = me, text = text.trim().take(MESSAGE_LENGTH), image = image != null)
         val messageId = if (isFriend) UUID.randomUUID().toString() else me
         val updated = Chat(listOf(me, id).sorted(), message.text, me, messageId)
-        val writes = listOf(
+        val writes = listOfNotNull(
+            image?.let {
+                val stored = StoredImage(me, it.data)
+                RecordWrite.Set("chats/$chat/images/$messageId", StoredImage.serializer(), stored, isNew = true)
+            },
             RecordWrite.Set(
                 path = "chats/$chat/messages/$messageId",
                 serializer = Message.serializer(),

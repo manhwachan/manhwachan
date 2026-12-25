@@ -1,10 +1,9 @@
 package mihon.feature.social
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,12 +23,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,11 +41,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cafe.adriel.voyager.navigator.LocalNavigator
@@ -52,11 +57,17 @@ import dev.icerock.moko.resources.StringResource
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import mihon.feature.recap.RecapScreen
 import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.rounded.Public
-import mihon.icons.materialsymbols.rounded.Security
+import mihon.icons.materialsymbols.rounded.Chat
+import mihon.icons.materialsymbols.rounded.Edit
+import mihon.icons.materialsymbols.rounded.Favorite
+import mihon.icons.materialsymbols.rounded.Group
+import mihon.icons.materialsymbols.rounded.Photo
+import mihon.icons.materialsymbols.rounded.QueryStats
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -69,12 +80,25 @@ class ProfileScreen : Screen() {
         val viewModel = metroViewModel<SocialViewModel>()
         val profile by viewModel.profile.collectAsStateWithLifecycle()
         val isLoaded by viewModel.isLoaded.collectAsStateWithLifecycle()
+        val showcase by viewModel.showcase.collectAsStateWithLifecycle()
+        var isWriting by rememberSaveable { mutableStateOf(false) }
 
         SocialPage(
             title = stringResource(MR.strings.label_profile),
             viewModel = viewModel,
             load = viewModel::loadProfile,
             isLoading = profile == null && !isLoaded,
+            isOverPicture = profile != null,
+            actions = {
+                if (profile != null) {
+                    IconButton(onClick = { navigator.push(EditProfileScreen()) }) {
+                        Icon(MaterialSymbols.Rounded.Edit, stringResource(MR.strings.social_edit))
+                    }
+                    IconButton(onClick = { navigator.push(FriendsScreen()) }) {
+                        Icon(MaterialSymbols.Rounded.Group, stringResource(MR.strings.label_friends))
+                    }
+                }
+            },
         ) { contentPadding ->
             val person = profile
             if (person == null) {
@@ -87,42 +111,67 @@ class ProfileScreen : Screen() {
                     character = Character.STAR,
                 )
             } else {
-                ProfileContent(person, contentPadding) {
-                    Visibility(person.profile.public)
-                    Button(onClick = { navigator.push(EditProfileScreen()) }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(MR.strings.social_edit))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OutlinedButton(
-                            onClick = { navigator.push(FriendsScreen()) },
-                            modifier = Modifier.weight(1f),
-                        ) { Text(stringResource(MR.strings.label_friends)) }
-                        OutlinedButton(
-                            onClick = { navigator.push(TwinScreen()) },
-                            modifier = Modifier.weight(1f),
-                        ) { Text(stringResource(MR.strings.label_twin)) }
+                ProfileContent(
+                    person = person,
+                    showcase = showcase,
+                    contentPadding = contentPadding,
+                    editing = ProfileEditing(
+                        onPicture = { navigator.push(EditProfileScreen(openGallery = true)) },
+                        onStatus = { isWriting = true },
+                        onPin = viewModel::pin,
+                        onShowSeries = { viewModel.showSeries(person.profile) },
+                    ),
+                    onOpen = { navigator.push(GlobalSearchScreen(it)) },
+                ) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ProfilePill(stringResource(MR.strings.label_recap), MaterialSymbols.Rounded.QueryStats) {
+                            navigator.push(RecapScreen())
+                        }
+                        ProfilePill(stringResource(MR.strings.label_twin), MaterialSymbols.Rounded.Favorite) {
+                            navigator.push(TwinScreen())
+                        }
+                        ProfilePill(stringResource(MR.strings.social_messages), MaterialSymbols.Rounded.Chat) {
+                            navigator.push(MessagesScreen())
+                        }
                     }
                 }
             }
+        }
+
+        if (isWriting) {
+            StatusDialog(
+                status = showcase.status,
+                onDismiss = { isWriting = false },
+                onSave = {
+                    isWriting = false
+                    viewModel.setStatus(it)
+                },
+            )
         }
     }
 }
 
 @Composable
-private fun Visibility(isPublic: Boolean) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            imageVector = if (isPublic) MaterialSymbols.Rounded.Public else MaterialSymbols.Rounded.Security,
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = stringResource(if (isPublic) MR.strings.social_is_public else MR.strings.social_is_private),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+private fun StatusDialog(status: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf(status) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(MR.strings.social_status)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it.replace('\n', ' ').take(Showcase.STATUS_LENGTH) },
+                modifier = Modifier.fillMaxWidth(),
+                maxLines = 3,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(text) }) { Text(stringResource(MR.strings.action_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(MR.strings.action_cancel)) }
+        },
+    )
 }
 
 /** Someone else's profile. */
@@ -141,6 +190,7 @@ class PersonScreen(private val id: String) : Screen() {
             viewModel = viewModel,
             load = { viewModel.loadPerson(id) },
             isLoading = state == null,
+            isOverPicture = person != null,
             onDone = { navigator.pop() },
             actions = {
                 if (person != null) PersonActions(viewModel, person, state?.relation == Relation.FRIENDS)
@@ -149,7 +199,12 @@ class PersonScreen(private val id: String) : Screen() {
             if (person == null) {
                 Notice(stringResource(MR.strings.social_hidden), contentPadding)
             } else {
-                ProfileContent(person, contentPadding) {
+                ProfileContent(
+                    person = person,
+                    showcase = state?.showcase ?: Showcase(),
+                    contentPadding = contentPadding,
+                    onOpen = { navigator.push(GlobalSearchScreen(it)) },
+                ) {
                     PersonButtons(
                         relation = state?.relation ?: Relation.NONE,
                         isBusy = isBusy,
@@ -184,7 +239,8 @@ internal fun PersonButtons(relation: Relation, isBusy: Boolean, onBefriend: () -
     }
 }
 
-class EditProfileScreen : Screen() {
+/** @param openGallery whether to go straight to choosing a photo. */
+class EditProfileScreen(private val openGallery: Boolean = false) : Screen() {
 
     @Composable
     override fun Content() {
@@ -192,6 +248,7 @@ class EditProfileScreen : Screen() {
         val viewModel = metroViewModel<SocialViewModel>()
         val stored by viewModel.profile.collectAsStateWithLifecycle()
         val isLoaded by viewModel.isLoaded.collectAsStateWithLifecycle()
+        val showcase by viewModel.showcase.collectAsStateWithLifecycle()
 
         SocialPage(
             title = stringResource(MR.strings.social_edit),
@@ -200,7 +257,7 @@ class EditProfileScreen : Screen() {
             isLoading = !isLoaded,
             onDone = { navigator.pop() },
         ) { contentPadding ->
-            EditContent(stored?.profile, viewModel, contentPadding)
+            EditContent(stored?.profile, showcase.banner, viewModel, contentPadding, openGallery)
         }
     }
 }
@@ -212,11 +269,42 @@ private val ProfileSaver = Saver<Profile, String>(
 )
 
 @Composable
-private fun EditContent(stored: Profile?, viewModel: SocialViewModel, contentPadding: PaddingValues) {
+private fun EditContent(
+    stored: Profile?,
+    storedBanner: String,
+    viewModel: SocialViewModel,
+    contentPadding: PaddingValues,
+    openGallery: Boolean,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val isBusy by viewModel.isBusy.collectAsStateWithLifecycle()
     var draft by rememberSaveable(stateSaver = ProfileSaver) { mutableStateOf(stored ?: Profile()) }
+    var banner by rememberSaveable { mutableStateOf(storedBanner) }
+    val pickBanner = rememberGallery { uri ->
+        scope.launch {
+            val photo = bannerPhoto(context, uri)
+            if (photo != null) banner = photo else viewModel.photoFailed()
+        }
+    }
     var isDeleting by rememberSaveable { mutableStateOf(false) }
     val hasHandle = Profile.HANDLE.matches(draft.handle)
+    var isReading by remember { mutableStateOf(false) }
+    val pickPhoto = rememberGallery { uri ->
+        isReading = true
+        scope.launch {
+            val photo = profilePhoto(context, uri)
+            isReading = false
+            if (photo != null) draft = draft.copy(photo = photo) else viewModel.photoFailed()
+        }
+    }
+    var isGalleryDue by rememberSaveable { mutableStateOf(openGallery) }
+    LaunchedEffect(Unit) {
+        if (isGalleryDue) {
+            isGalleryDue = false
+            pickPhoto()
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -227,16 +315,43 @@ private fun EditContent(stored: Profile?, viewModel: SocialViewModel, contentPad
             .padding(vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        CharacterPicture(draft, 144.dp, Modifier.align(Alignment.CenterHorizontally))
+        PictureButton(
+            profile = draft,
+            size = 144.dp,
+            onClick = pickPhoto,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        )
         Column(
             modifier = Modifier.padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             PhotoButtons(
                 hasPhoto = draft.photo.isNotEmpty(),
-                onPick = { draft = draft.copy(photo = it) },
-                onFailed = viewModel::photoFailed,
+                isReading = isReading,
+                onPick = pickPhoto,
+                onRemove = { draft = draft.copy(photo = "") },
             )
+            Section(stringResource(MR.strings.social_banner)) {
+                val picture = remember(banner) { decodePhoto(banner, Showcase.BANNER_LENGTH)?.asImageBitmap() }
+                if (picture != null) {
+                    Image(
+                        bitmap = picture,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(140.dp)
+                            .clip(MaterialTheme.shapes.large)
+                            .clickable(onClick = pickBanner),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = pickBanner) { Text(stringResource(MR.strings.social_banner_choose)) }
+                    if (banner.isNotEmpty()) {
+                        TextButton(onClick = { banner = "" }) { Text(stringResource(MR.strings.social_banner_remove)) }
+                    }
+                }
+            }
             Section(stringResource(MR.strings.social_character)) {
                 Choices(
                     options = Character.entries,
@@ -297,7 +412,7 @@ private fun EditContent(stored: Profile?, viewModel: SocialViewModel, contentPad
         }
         Column(modifier = Modifier.padding(horizontal = 20.dp)) {
             Button(
-                onClick = { viewModel.save(draft) },
+                onClick = { viewModel.save(draft, banner) },
                 enabled = !isBusy && hasHandle && draft.name.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -331,23 +446,37 @@ private fun EditContent(stored: Profile?, viewModel: SocialViewModel, contentPad
     }
 }
 
+/** The profile's picture, which opens the gallery. */
 @Composable
-private fun PhotoButtons(hasPhoto: Boolean, onPick: (String) -> Unit, onFailed: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var isReading by remember { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        isReading = true
-        scope.launch {
-            val photo = profilePhoto(context, uri)
-            isReading = false
-            if (photo != null) onPick(photo) else onFailed()
-        }
+internal fun PictureButton(profile: Profile, size: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(
+                onClickLabel = stringResource(MR.strings.social_photo_change),
+                role = Role.Button,
+                onClick = onClick,
+            ),
+    ) {
+        CharacterPicture(profile, size)
+        Icon(
+            imageVector = MaterialSymbols.Rounded.Photo,
+            contentDescription = stringResource(MR.strings.social_photo_change),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                .padding(6.dp)
+                .size(20.dp),
+            tint = MaterialTheme.colorScheme.onPrimary,
+        )
     }
+}
+
+@Composable
+private fun PhotoButtons(hasPhoto: Boolean, isReading: Boolean, onPick: () -> Unit, onRemove: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         OutlinedButton(
-            onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            onClick = onPick,
             enabled = !isReading,
         ) {
             Text(
@@ -361,7 +490,7 @@ private fun PhotoButtons(hasPhoto: Boolean, onPick: (String) -> Unit, onFailed: 
             )
         }
         if (hasPhoto) {
-            TextButton(onClick = { onPick("") }) { Text(stringResource(MR.strings.social_photo_remove)) }
+            TextButton(onClick = onRemove) { Text(stringResource(MR.strings.social_photo_remove)) }
         }
         Text(
             text = stringResource(MR.strings.social_photo_hint),

@@ -5,6 +5,7 @@ import eu.kanade.domain.source.service.SourcePreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import mihon.domain.vault.HiddenManga
 import tachiyomi.domain.source.model.Pin
 import tachiyomi.domain.source.model.Pins
 import tachiyomi.domain.source.model.Source
@@ -15,6 +16,7 @@ import tachiyomi.source.local.isLocal
 class GetEnabledSources(
     private val repository: SourceRepository,
     private val preferences: SourcePreferences,
+    private val hiddenManga: HiddenManga,
 ) {
 
     fun subscribe(): Flow<List<Source>> {
@@ -39,6 +41,7 @@ class GetEnabledSources(
                     toFlatten
                 }
         }
+            .combine(hiddenManga.rulesAsFlow()) { sources, rules -> sources.filter { rules.isSourceVisible(it.id) } }
             .distinctUntilChanged()
     }
 }

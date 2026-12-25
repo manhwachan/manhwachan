@@ -3,6 +3,7 @@ package eu.kanade.presentation.components
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.BasicTextField
@@ -11,9 +12,11 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
@@ -28,6 +31,7 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -54,12 +58,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.theme.HeaderSheet
+import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.theme.LocalHeaderColor
 import eu.kanade.presentation.theme.header
 import kotlinx.coroutines.flow.drop
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowBack
 import mihon.icons.materialsymbols.rounded.Close
+import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.Menu
 import mihon.icons.materialsymbols.rounded.MoreVert
 import mihon.icons.materialsymbols.rounded.Search
@@ -69,6 +75,12 @@ import tachiyomi.presentation.core.util.clearFocusOnSoftKeyboardHide
 import tachiyomi.presentation.core.util.runOnEnterKeyPressed
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 import tachiyomi.presentation.core.util.showSoftKeyboard
+
+/** The button for private mode next to the menu. */
+@Immutable
+class PrivateModeButton(val isOn: Boolean, val onClick: () -> Unit)
+
+val LocalPrivateModeButton = staticCompositionLocalOf<PrivateModeButton?> { null }
 
 /** Opens the side menu, on the pages that have one. */
 val LocalOpenMenu = staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -144,53 +156,85 @@ fun AppBar(
     val headerColor = LocalHeaderColor.current
     val hasHeader = headerColor.isSpecified && backgroundColor == null
     val openMenu = LocalOpenMenu.current
+    val privateMode = LocalPrivateModeButton.current
     Column(
         modifier = if (hasHeader) modifier.header(headerColor) else modifier,
     ) {
-        TopAppBar(
-            navigationIcon = {
-                if (isActionMode) {
-                    IconButton(onClick = onCancelActionMode) {
-                        Icon(
-                            imageVector = MaterialSymbols.Rounded.Close,
-                            contentDescription = stringResource(MR.strings.action_cancel),
-                        )
-                    }
-                } else if (navigateUp != null) {
-                    IconButton(onClick = navigateUp) {
-                        UpIcon(navigationIcon = navigationIcon)
-                    }
-                } else if (openMenu != null) {
+        val icon: @Composable () -> Unit = {
+            if (isActionMode) {
+                IconButton(onClick = onCancelActionMode) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Close,
+                        contentDescription = stringResource(MR.strings.action_cancel),
+                    )
+                }
+            } else if (navigateUp != null) {
+                IconButton(onClick = navigateUp) {
+                    UpIcon(navigationIcon = navigationIcon)
+                }
+            } else if (openMenu != null) {
+                Row {
                     IconButton(onClick = openMenu) {
                         Icon(
                             imageVector = MaterialSymbols.Rounded.Menu,
                             contentDescription = stringResource(MR.strings.action_menu),
                         )
                     }
+                    if (privateMode != null) {
+                        IconButton(
+                            onClick = privateMode.onClick,
+                            colors = if (privateMode.isOn) {
+                                IconButtonDefaults.filledIconButtonColors()
+                            } else {
+                                IconButtonDefaults.iconButtonColors()
+                            },
+                        ) {
+                            Icon(
+                                imageVector = MaterialSymbols.Rounded.Eyeglasses2,
+                                contentDescription = stringResource(
+                                    if (privateMode.isOn) MR.strings.vault_leave else MR.strings.vault,
+                                ),
+                            )
+                        }
+                    }
                 }
-            },
-            title = titleContent,
-            actions = actions,
-            colors = if (hasHeader) {
-                TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    actionIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                )
-            } else {
-                TopAppBarDefaults.topAppBarColors(
-                    containerColor = backgroundColor ?: MaterialTheme.colorScheme.surfaceColorAtElevation(
-                        elevation = if (isActionMode) 3.dp else 0.dp,
-                    ),
-                    navigationIconContentColor = contentColor ?: Color.Unspecified,
-                    titleContentColor = contentColor ?: Color.Unspecified,
-                    actionIconContentColor = contentColor ?: Color.Unspecified,
-                )
-            },
-            scrollBehavior = scrollBehavior,
-        )
+            }
+        }
+        val colors = if (hasHeader) {
+            TopAppBarDefaults.topAppBarColors(
+                containerColor = Color.Transparent,
+                scrolledContainerColor = Color.Transparent,
+                navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                actionIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        } else {
+            TopAppBarDefaults.topAppBarColors(
+                containerColor = backgroundColor ?: MaterialTheme.colorScheme.surfaceColorAtElevation(
+                    elevation = if (isActionMode) 3.dp else 0.dp,
+                ),
+                navigationIconContentColor = contentColor ?: Color.Unspecified,
+                titleContentColor = contentColor ?: Color.Unspecified,
+                actionIconContentColor = contentColor ?: Color.Unspecified,
+            )
+        }
+        if (LocalAppLayout.current.centeredTitles && navigateUp == null && !isActionMode) {
+            CenterAlignedTopAppBar(
+                title = titleContent,
+                navigationIcon = icon,
+                actions = actions,
+                colors = colors,
+                scrollBehavior = scrollBehavior,
+            )
+        } else {
+            TopAppBar(
+                title = titleContent,
+                navigationIcon = icon,
+                actions = actions,
+                colors = colors,
+                scrollBehavior = scrollBehavior,
+            )
+        }
         if (hasHeader) HeaderSheet()
     }
 }

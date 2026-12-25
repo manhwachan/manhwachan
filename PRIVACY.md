@@ -18,7 +18,8 @@ stored there.
 | Library, history, progress and download list | You |
 | Profile: photo or character, name, username, bio, likes, dislikes and what you choose to show of your reading | Friends and people you asked to be friends. Anyone signed in if you make it public |
 | Reading twin entry: the profile without username and what you're reading now | Anyone signed in, only while you've joined |
-| Messages | The two people in the conversation |
+| Profile pictures: the banner, the status and small covers of what you read the most, if you show your series | Whoever can see the profile |
+| Messages, and the pictures and GIFs in them | The two people in the conversation |
 | Friends and requests | The two people |
 | People you blocked | You |
 | Reports | Whoever runs the project |
@@ -26,11 +27,14 @@ stored there.
 
 Messages are not end-to-end encrypted.
 
+What's in private mode is stored with the rest of your library, which only you can reach, along with a note that it's private.
+Nothing private or 18+ goes into your profile, twin entry, recap or shared library. The PIN never leaves your device.
+
 A photo you upload is cut to a small square on your device first, which also leaves out where and when it was taken.
 
 ## Removing it
 
-- **More → Profile → Edit profile → Delete profile** removes the profile, username and twin entry.
+- **More → Profile → Edit profile → Delete profile** removes the profile, its pictures, the username and the twin entry.
 - Friendships end when either person removes the other.
 - To have the whole account removed, open an issue without your email address in it, and you'll be told how to reach the
   person who runs the project.

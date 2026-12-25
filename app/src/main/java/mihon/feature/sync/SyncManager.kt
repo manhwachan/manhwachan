@@ -24,6 +24,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
+import mihon.domain.vault.HiddenManga
 import mihon.feature.sync.cloud.CloudDocument
 import mihon.feature.sync.cloud.CloudException
 import mihon.feature.sync.cloud.CloudWrite
@@ -64,6 +65,7 @@ class SyncManager(
     private val extensionStoreRestorer: ExtensionStoreRestorer,
     private val downloadManager: DownloadManager,
     private val downloadCache: DownloadCache,
+    private val hiddenManga: HiddenManga,
 ) {
     private val mutex = Mutex()
 
@@ -234,6 +236,9 @@ class SyncManager(
             val categories = (entry.categories + localCategories).distinct()
                 .mapIndexed { index, name -> BackupCategory(name = name, order = index.toLong()) }
             remote.categories = categories.map { it.order }
+            // Before it's in the library, so that it doesn't show up there even for a moment
+            SyncRules.isHidden(plan, hiddenManga.decision(remote.source, remote.url), entry.hidden)
+                ?.let { hiddenManga.decide(remote.source, remote.url, it) }
             mangaRestorer.restore(listOf(remote), categories)
 
             val restored = mangaRepository.getMangaByUrlAndSourceId(remote.url, remote.source) ?: return
@@ -251,8 +256,10 @@ class SyncManager(
             }
 
             val after = mangaRepository.getMangaById(restored.id)
-            val fingerprint = SyncRules.fingerprint(snapshot(listOf(after)).single())
-            val needsUpload = plan is PullPlan.Merge && fingerprint != SyncRules.fingerprint(entry)
+            val result = snapshot(listOf(after)).single()
+            val fingerprint = SyncRules.fingerprint(result)
+            val needsUpload = (plan is PullPlan.Merge && fingerprint != SyncRules.fingerprint(entry)) ||
+                (result.hidden != null && result.hidden != entry.hidden)
             manga[document.id] = MangaState(
                 source = remote.source,
                 url = remote.url,
@@ -356,11 +363,25 @@ class SyncManager(
 
         private suspend fun snapshot(mangas: List<Manga>): List<SyncedManga> {
             val names = getCategories.await().filterNot(Category::isSystemCategory).associate { it.order to it.name }
+            val rules = hiddenManga.rules()
+            val private = mangas.filter(rules::isHidden).mapTo(HashSet()) { it.source to it.url }
             return buildList {
                 mangaBackupCreator(mangas, BackupOptions()).collect { backup: BackupManga ->
                     val categories = backup.categories.mapNotNull(names::get)
                     backup.categories = emptyList()
-                    add(SyncedManga(backup, categories, sourceManager.getOrStub(backup.source).name))
+                    add(
+                        SyncedManga(
+                            manga = backup,
+                            categories = categories,
+                            sourceName = sourceManager.getOrStub(backup.source).name,
+                            // Other devices don't have to work out again what's for adults
+                            hidden = if ((backup.source to backup.url) in private) {
+                                true
+                            } else {
+                                hiddenManga.decision(backup.source, backup.url)
+                            },
+                        ),
+                    )
                 }
             }
         }

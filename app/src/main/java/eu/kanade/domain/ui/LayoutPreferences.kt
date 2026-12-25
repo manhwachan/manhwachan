@@ -4,6 +4,7 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.domain.ui.model.AppLayout
+import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.domain.ui.model.LayoutPreset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -18,6 +19,7 @@ import tachiyomi.domain.library.service.LibraryPreferences
 class LayoutPreferences(
     preferenceStore: PreferenceStore,
     private val libraryPreferences: LibraryPreferences,
+    private val uiPreferences: UiPreferences,
 ) {
 
     val preset: Preference<LayoutPreset> = preferenceStore.getEnum("pref_layout_preset", LayoutPreset.MIHON)
@@ -27,6 +29,12 @@ class LayoutPreferences(
         defaultValue = AppLayout(),
         serializer = AppLayout::serialize,
         deserializer = AppLayout::deserialize,
+    )
+
+    /** The user's own choice of colors, to go back to after a layout that comes with its own. */
+    private val ownTheme: Preference<AppTheme> = preferenceStore.getEnum(
+        "pref_layout_own_theme",
+        uiPreferences.appTheme.defaultValue(),
     )
 
     fun current(): AppLayout = preset.get().layout ?: custom.get()
@@ -46,6 +54,14 @@ class LayoutPreferences(
         }
         preset.set(new)
         applyLibrary(current())
+        // The user's own layout is colored like the one it was started from
+        if (new != LayoutPreset.CUSTOM) applyTheme(new.theme)
+    }
+
+    private fun applyTheme(theme: AppTheme?) {
+        val current = uiPreferences.appTheme.get()
+        if (LayoutPreset.entries.none { it.theme == current }) ownTheme.set(current)
+        uiPreferences.appTheme.set(theme ?: ownTheme.get())
     }
 
     /** Changes the user's own layout. */

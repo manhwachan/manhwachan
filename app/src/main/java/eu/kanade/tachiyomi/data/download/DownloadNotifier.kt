@@ -16,6 +16,7 @@ import eu.kanade.tachiyomi.util.lang.chop
 import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.notificationBuilder
 import eu.kanade.tachiyomi.util.system.notify
+import mihon.domain.vault.HiddenManga
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import java.util.regex.Pattern
@@ -30,6 +31,7 @@ import mihon.icons.materialsymbols.R as MaterialSymbolsR
 class DownloadNotifier(
     private val context: Context,
     private val preferences: SecurityPreferences,
+    private val hiddenManga: HiddenManga,
 ) {
 
     private val progressNotificationBuilder by lazy {
@@ -107,7 +109,7 @@ class DownloadNotifier(
                 download.pages!!.size,
             )
 
-            if (preferences.hideNotificationContent.get()) {
+            if (preferences.hideNotificationContent.get() || download.manga in hiddenManga) {
                 setContentTitle(downloadingProgressText)
                 setContentText(null)
             } else {

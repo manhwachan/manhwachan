@@ -1,6 +1,7 @@
 package eu.kanade.presentation.theme
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -10,6 +11,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import eu.kanade.domain.ui.model.AppLayout
 import eu.kanade.domain.ui.model.AppTheme
@@ -30,6 +32,7 @@ import eu.kanade.presentation.theme.colorscheme.TakoColorScheme
 import eu.kanade.presentation.theme.colorscheme.TealTurqoiseColorScheme
 import eu.kanade.presentation.theme.colorscheme.TidalWaveColorScheme
 import eu.kanade.presentation.theme.colorscheme.TokyoNightColorScheme
+import eu.kanade.presentation.theme.colorscheme.VividColorScheme
 import eu.kanade.presentation.theme.colorscheme.YinYangColorScheme
 import eu.kanade.presentation.theme.colorscheme.YotsubaColorScheme
 import mihon.app.di.appGraph
@@ -46,13 +49,29 @@ fun TachiyomiTheme(
     val layoutPreferences = remember { context.appGraph.layoutPreferences }
     val layout by remember { layoutPreferences.changes() }
         .collectAsState(remember { layoutPreferences.current() })
-    BaseTachiyomiTheme(
-        appTheme = appTheme ?: uiPreferences.appTheme.get(),
-        isAmoled = amoled ?: uiPreferences.themeDarkAmoled.get(),
-        customColor = Color(uiPreferences.customThemeColor.get()),
-        layout = layout,
-        content = content,
-    )
+    val isPrivateMode by context.appGraph.hiddenManga.isPrivateMode.collectAsState()
+    DarkIf(isPrivateMode) {
+        BaseTachiyomiTheme(
+            appTheme = appTheme ?: uiPreferences.appTheme.get(),
+            isAmoled = isPrivateMode || (amoled ?: uiPreferences.themeDarkAmoled.get()),
+            customColor = Color(uiPreferences.customThemeColor.get()),
+            layout = layout,
+            content = content,
+        )
+    }
+}
+
+/** Everything in it looks like the device is set to dark. */
+@Composable
+private fun DarkIf(isDark: Boolean, content: @Composable () -> Unit) {
+    val configuration = LocalConfiguration.current
+    val used = remember(configuration, isDark) {
+        if (!isDark) return@remember configuration
+        Configuration(configuration).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_YES
+        }
+    }
+    CompositionLocalProvider(LocalConfiguration provides used, content = content)
 }
 
 @Composable
@@ -131,6 +150,8 @@ private val colorSchemes: Map<AppTheme, BaseColorScheme> = mapOf(
     AppTheme.TAKO to TakoColorScheme,
     AppTheme.TEALTURQUOISE to TealTurqoiseColorScheme,
     AppTheme.TIDAL_WAVE to TidalWaveColorScheme,
+    AppTheme.VIOLET to VividColorScheme.Violet,
+    AppTheme.LIME to VividColorScheme.Lime,
     AppTheme.YINYANG to YinYangColorScheme,
     AppTheme.YOTSUBA to YotsubaColorScheme,
 )

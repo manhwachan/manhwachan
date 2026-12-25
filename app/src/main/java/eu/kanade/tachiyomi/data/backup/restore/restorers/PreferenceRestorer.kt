@@ -15,6 +15,7 @@ import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.StringSetPreferenceValue
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
 import eu.kanade.tachiyomi.source.sourcePreferences
+import mihon.domain.vault.HiddenManga
 import tachiyomi.core.common.preference.AndroidPreferenceStore
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.plusAssign
@@ -103,7 +104,12 @@ class PreferenceRestorer(
                                 backupCategoriesById,
                                 categoriesByName,
                             )
-                            if (!restored) preferenceStore.getStringSet(key).set(value.value)
+                            val preference = preferenceStore.getStringSet(key)
+                            when {
+                                restored -> Unit
+                                key in HiddenManga.PREFERENCE_KEYS -> preference.set(preference.get() + value.value)
+                                else -> preference.set(value.value)
+                            }
                         }
                     }
                 }

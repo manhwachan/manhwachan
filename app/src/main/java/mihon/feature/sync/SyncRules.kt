@@ -16,6 +16,8 @@ class SyncedManga(
     @ProtoNumber(1) val manga: BackupManga,
     @ProtoNumber(2) val categories: List<String> = emptyList(),
     @ProtoNumber(3) val sourceName: String = "",
+    /** Whether it's private. Null if nobody decided, or an app from before there was a private mode stored it. */
+    @ProtoNumber(4) val hidden: Boolean? = null,
 )
 
 /** The chapters of one manga that the account has downloaded. */
@@ -92,6 +94,8 @@ object SyncRules {
             field("viewer", manga.viewer_flags ?: manga.viewer)
             field("flags", manga.chapterFlags)
             field("notes", manga.notes)
+            // Only then, so that everything else doesn't have to be uploaded again
+            if (entry.hidden != null) field("hidden", entry.hidden)
             entry.categories.sorted().forEach { field("category", it) }
             manga.excludedScanlators.sorted().forEach { field("scanlator", it) }
             manga.chapters
@@ -129,6 +133,16 @@ object SyncRules {
         localFingerprint == null || localFingerprint == state.fingerprint -> PullPlan.TakeAccount
         // Whichever side changed it since the last sync is the one that decides
         else -> PullPlan.Merge(favorite = if (localFavorite != state.favorite) localFavorite else accountFavorite)
+    }
+
+    /**
+     * Whether a manga is private after a pull, null if that's not decided. When it's unclear it stays private, since
+     * showing it by mistake is what private mode is there to prevent.
+     */
+    fun isHidden(plan: PullPlan, local: Boolean?, account: Boolean?): Boolean? = when {
+        account == null -> local
+        local == null || plan is PullPlan.TakeAccount -> account
+        else -> local || account
     }
 
     /**

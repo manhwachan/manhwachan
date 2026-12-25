@@ -30,6 +30,10 @@ class SyncPreferences(
 
     val autoSync: Preference<Boolean> = preferenceStore.getBoolean("account_auto_sync", true)
 
+    /** The latest message that was seen in each conversation, as "person/message". */
+    val seenMessages: Preference<Set<String>> =
+        preferenceStore.getStringSet(Preference.appStateKey("social_seen_messages"), emptySet())
+
     /** How many chapters to offer to download again after first signing in on this device. */
     val offerRedownload: Preference<Int> =
         preferenceStore.getInt(Preference.appStateKey("account_offer_redownload"), 0)

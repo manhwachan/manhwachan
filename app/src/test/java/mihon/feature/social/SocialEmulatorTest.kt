@@ -4,8 +4,6 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
-import io.mockk.coEvery
-import io.mockk.mockk
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Serializable
 import mihon.feature.sync.cloud.AuthApi
@@ -14,13 +12,13 @@ import mihon.feature.sync.cloud.CloudException
 import mihon.feature.sync.cloud.FirestoreApi
 import mihon.feature.sync.cloud.RecordWrite
 import mihon.feature.sync.cloud.RecordsApi
+import mihon.feature.vault.ShareableReading
 import okhttp3.OkHttpClient
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.domain.history.model.ReadChapter
-import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.model.MangaCover
 import java.util.UUID
 import kotlin.time.Clock
@@ -54,11 +52,18 @@ class SocialEmulatorTest {
     ): Reader {
         val session = AuthApi(config) { client }.signUp("${UUID.randomUUID()}@example.com", "secret1")
         val records = RecordsApi(config, { client }) { FirestoreApi.Session(session.userId, session.idToken) }
-        val history = mockk<HistoryRepository>()
-        coEvery { history.getReadSince(any()) } returns listOf(
-            ReadChapter("Read by $name", listOf(genre), MangaCover(1, 1, true, null, null), Clock.System.now(), 1000),
-        )
-        val social = Social(records, history, InMemoryPreferenceStore())
+        val reading = ShareableReading {
+            listOf(
+                ReadChapter(
+                    title = "Read by $name",
+                    genres = listOf(genre),
+                    cover = MangaCover(1, 1, true, null, null),
+                    readAt = Clock.System.now(),
+                    readDuration = 1000,
+                ),
+            )
+        }
+        val social = Social(records, reading, { "cover" }, InMemoryPreferenceStore())
         val handle = "t" + UUID.randomUUID().toString().replace("-", "").take(15)
         social.save(Profile(name = name, handle = handle).change())
         return Reader(session.userId, records, social, handle)
@@ -239,7 +244,16 @@ class SocialEmulatorTest {
         ben.social.latestMessage(ada.id) shouldNotBe latest
         cleo.social.latestMessage(ben.id) shouldBe null
         ben.social.messages(ada.id).map { it.text }.shouldContainExactly("Hi", "Hi back", "One", "Two")
-        ben.social.circle().conversations.single().last shouldBe "Two"
+        val conversation = ben.social.circle().conversations.single()
+        conversation.last shouldBe "Two"
+
+        // It's new to whoever got it until they saw it, and never to whoever wrote it
+        val seen = setOf(seenMessage(ada.id, conversation.lastId))
+        conversation.isUnread(emptySet()) shouldBe true
+        conversation.isUnread(seen) shouldBe false
+        ben.social.unread(emptySet()) shouldBe 1
+        ben.social.unread(seen) shouldBe 0
+        ada.social.unread(emptySet()) shouldBe 0
 
         // Only the two of them can read it
         val chat = Social.pair(ada.id, ben.id)
@@ -287,5 +301,48 @@ class SocialEmulatorTest {
         ada.social.circle() shouldBe Circle()
         listOf(reader("Ben"), reader("Cleo")).forEach { it.social.befriend(ada.id) }
         ada.social.circle().contacts.map { it.person.profile.name }.shouldContainExactlyInAnyOrder("Ben", "Cleo")
+    }
+
+    @Test
+    fun `friends send each other pictures, and nobody else sees them`() = runBlocking<Unit> {
+        val ada = reader("Ada") { copy(twin = true) }
+        val ben = reader("Ben") { copy(twin = true) }
+        val cleo = reader("Cleo")
+        val picture = ChatImage("a".repeat(CHAT_IMAGE_LENGTH), isAnimated = true)
+        // Not to someone who only happens to like the same
+        denied { ada.social.send(ben.id, "GIF", isFriend = false, image = picture) }
+
+        makeFriends(ada, ben)
+        ada.social.send(ben.id, "GIF", isFriend = true, image = picture)
+        val message = ben.social.messages(ada.id).single()
+        message.image shouldBe true
+        ben.social.image(ada.id, message.id) shouldBe picture.data
+        cleo.records.get("chats/${Social.pair(ada.id, ben.id)}/images/${message.id}", Message.serializer()) shouldBe
+            null
+        denied {
+            ada.social.send(ben.id, "GIF", isFriend = true, image = ChatImage(picture.data + "a", isAnimated = true))
+        }
+    }
+
+    @Test
+    fun `the pictures of a profile are seen by whoever sees the profile`() = runBlocking<Unit> {
+        val ada = reader("Ada") { copy(public = true, showSeries = true) }
+        val ben = reader("Ben")
+        ada.social.changeShowcase { copy(status = "Reading", banner = "a".repeat(Showcase.BANNER_LENGTH)) }
+        val seen = ben.social.showcase(ada.id)!!
+        seen.status shouldBe "Reading"
+        seen.items().map { it.title }.shouldContainExactly("Read by Ada")
+        val long = Showcase(status = "a".repeat(Showcase.STATUS_LENGTH + 1))
+        denied { ada.records.commit(listOf(RecordWrite.Set("showcases/${ada.id}", Showcase.serializer(), long))) }
+        denied {
+            ben.records.commit(listOf(RecordWrite.Set("showcases/${ada.id}", Showcase.serializer(), Showcase())))
+        }
+
+        ada.social.save(ada.social.load()!!.profile.copy(public = false))
+        ben.social.showcase(ada.id) shouldBe null
+        makeFriends(ada, ben)
+        ben.social.showcase(ada.id)?.status shouldBe "Reading"
+        ada.social.delete()
+        ada.social.showcase(ada.id) shouldBe null
     }
 }

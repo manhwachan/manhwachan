@@ -26,7 +26,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /** @property person null when they can't be seen. */
 @Immutable
-data class PersonState(val person: Person?, val relation: Relation)
+data class PersonState(val person: Person?, val relation: Relation, val showcase: Showcase = Showcase())
 
 sealed interface SocialEvent {
     data class Show(val text: StringResource) : SocialEvent
@@ -38,11 +38,13 @@ sealed interface SocialEvent {
 @ContributesIntoMap(AppScope::class)
 class SocialViewModel(
     private val social: Social,
+    private val chatImages: ChatImageCache,
     syncPreferences: SyncPreferences,
 ) : ViewModel() {
 
     val email = syncPreferences.email
     val profile = social.profile
+    val showcase = social.showcase
 
     private val mutableBusy = MutableStateFlow(false)
     val isBusy = mutableBusy.asStateFlow()
@@ -56,6 +58,13 @@ class SocialViewModel(
 
     private val mutableCircle = MutableStateFlow<Circle?>(null)
     val circle = mutableCircle.asStateFlow()
+
+    /** Which messages were seen on this device. */
+    val seen = syncPreferences.seenMessages
+
+    /** How many conversations have something new. */
+    private val mutableUnread = MutableStateFlow(0)
+    val unread = mutableUnread.asStateFlow()
 
     private val mutableTwins = MutableStateFlow<List<Twin>?>(null)
     val twins = mutableTwins.asStateFlow()
@@ -76,11 +85,17 @@ class SocialViewModel(
     val events = eventChannel.receiveAsFlow()
 
     fun loadProfile() = load {
-        social.load()
+        if (social.load() != null) social.loadShowcase()
         mutableLoaded.value = true
     }
 
     fun loadCircle() = load { mutableCircle.value = social.circle() }
+
+    fun loadUnread() = load { mutableUnread.value = social.unread(seen.get()) }
+
+    private fun markSeen(personId: String, messageId: String) {
+        seen.set(seen.get().filterNotTo(HashSet()) { it.startsWith("$personId/") } + seenMessage(personId, messageId))
+    }
 
     fun loadTwins() = load {
         social.load()
@@ -88,7 +103,20 @@ class SocialViewModel(
         if (social.profile.value?.profile?.twin == true) mutableTwins.value = social.twins()
     }
 
-    fun loadPerson(id: String) = load { mutablePerson.value = PersonState(social.person(id), social.relation(id)) }
+    fun loadPerson(id: String) = load {
+        val state = PersonState(social.person(id), social.relation(id))
+        mutablePerson.value = mutablePerson.value?.let { state.copy(showcase = it.showcase) } ?: state
+        // The pictures take longer, and the rest can be read without them
+        if (state.person != null) mutablePerson.value = state.copy(showcase = social.showcase(id) ?: Showcase())
+    }
+
+    /** The image of a message in the chat with [id], null if it can't be shown. */
+    suspend fun image(id: String, messageId: String): ByteArray? = try {
+        chatImages.get(messageId) { social.image(id, messageId) }
+    } catch (e: IOException) {
+        logcat(LogPriority.WARN, e)
+        null
+    }
 
     /** Keeps looking for new messages for as long as the page is open. */
     fun openChat(id: String) {
@@ -101,6 +129,7 @@ class SocialViewModel(
                     if (mutableMessages.value == null || newest != latestMessage) {
                         mutableMessages.value = social.messages(id)
                         latestMessage = newest
+                        if (newest != null) markSeen(id, newest)
                     }
                     mutableFailed.value = false
                 } catch (e: IOException) {
@@ -121,14 +150,20 @@ class SocialViewModel(
         eventChannel.trySend(SocialEvent.Show(MR.strings.social_photo_failed))
     }
 
-    fun save(profile: Profile) = act(conflict = MR.strings.social_error_handle_taken) {
-        social.save(profile)
+    fun save(profile: Profile, banner: String) = act(conflict = MR.strings.social_error_handle_taken) {
+        social.save(profile) { copy(banner = banner) }
         eventChannel.send(SocialEvent.Done)
     }
 
+    fun setStatus(status: String) = act { social.changeShowcase { copy(status = status) } }
+
+    fun showSeries(profile: Profile) = act { social.save(profile.copy(showSeries = true)) }
+
+    fun pin(title: String) = act { social.pin(title) }
+
     fun setTwin(on: Boolean) = act {
         val profile = social.profile.value?.profile ?: return@act
-        social.save(profile.copy(twin = on))
+        social.save(profile.copy(twin = on), change = null)
         mutableTwins.value = if (on) social.twins() else null
     }
 
@@ -203,6 +238,17 @@ class SocialViewModel(
             mutableMessages.value = mutableMessages.value?.let { social.messages(id) }
             if (mutableMessages.value == null) eventChannel.send(SocialEvent.Show(MR.strings.social_hi_sent))
         }
+
+    fun sendImage(id: String, image: ChatImage?) {
+        if (image == null) {
+            eventChannel.trySend(SocialEvent.Show(MR.strings.social_photo_failed))
+            return
+        }
+        act(denied = MR.strings.social_error_cant_message) {
+            social.send(id, if (image.isAnimated) "GIF" else "Picture", isFriend = true, image)
+            mutableMessages.value = social.messages(id)
+        }
+    }
 
     private suspend fun refreshAfter(id: String) {
         mutablePerson.value = mutablePerson.value?.copy(relation = social.relation(id))

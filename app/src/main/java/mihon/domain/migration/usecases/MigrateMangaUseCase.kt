@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.migration.models.MigrationFlag
 import mihon.domain.source.interactor.UpdateMangaFromRemote
+import mihon.domain.vault.HiddenManga
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.interactor.SetMangaCategories
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
@@ -42,6 +43,7 @@ class MigrateMangaUseCase(
     private val upsertTrack: UpsertTrack,
     private val coverCache: CoverCache,
     private val updateMangaFromRemote: UpdateMangaFromRemote,
+    private val hiddenManga: HiddenManga,
 ) {
     private val enhancedServices by lazy { trackerManager.trackers.filterIsInstance<EnhancedTracker>() }
 
@@ -52,6 +54,10 @@ class MigrateMangaUseCase(
 
         try {
             updateMangaFromRemote(target, fetchChapters = true).getOrThrow()
+
+            // Before it's in the library. The target may not say of itself that it's for adults
+            val decision = if (current in hiddenManga) true else hiddenManga.decision(current.source, current.url)
+            if (decision != null) hiddenManga.decide(target.source, target.url, decision)
 
             // Update chapters read, bookmark and dateFetch
             if (MigrationFlag.CHAPTER in flags) {

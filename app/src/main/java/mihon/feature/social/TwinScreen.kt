@@ -165,7 +165,7 @@ private fun TwinContent(
             }
             Taste(profile)
         }
-        MessageInput(isBusy, onSend)
+        MessageInput(isBusy, onSend = onSend)
         Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
             Button(onClick = onBefriend, enabled = !isBusy, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(MR.strings.social_add))

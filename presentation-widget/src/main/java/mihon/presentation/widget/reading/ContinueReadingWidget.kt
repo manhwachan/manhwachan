@@ -46,7 +46,7 @@ class ContinueReadingWidget : ReadingWidget<ContinueReadingWidget.Data>() {
     data class Data(val reading: Reading?, val cover: Bitmap?)
 
     override suspend fun load(context: Context, source: ReadingSource): Data {
-        val last = source.historyRepository.getLastHistory() ?: return Data(null, null)
+        val last = source.getHistory.awaitLastPublic() ?: return Data(null, null)
         val next = source.getNextChapters.await(last.mangaId, last.chapterId, onlyUnread = false).firstOrNull()
         val chapter = next?.let {
             if (it.chapterNumber >= 0) {

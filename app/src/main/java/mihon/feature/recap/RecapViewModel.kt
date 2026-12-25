@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.feature.sync.cloud.CloudConfig
-import tachiyomi.domain.history.repository.HistoryRepository
+import mihon.feature.vault.ShareableReading
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.time.toKotlinInstant
@@ -30,7 +30,7 @@ data class RecapState(val period: RecapPeriod, val recap: ReadingRecap?, val has
 @ViewModelKey
 @ContributesIntoMap(AppScope::class)
 class RecapViewModel(
-    private val historyRepository: HistoryRepository,
+    private val shareableReading: ShareableReading,
     private val imageSaver: ImageSaver,
     private val config: CloudConfig,
 ) : ViewModel() {
@@ -42,7 +42,7 @@ class RecapViewModel(
         viewModelScope.launch(Dispatchers.Default) {
             val zone = ZoneId.systemDefault()
             val since = ZonedDateTime.now(zone).minusMonths(period.months).toInstant().toKotlinInstant()
-            val read = historyRepository.getReadSince(since)
+            val read = shareableReading.since(since)
             val recap = readingRecap(read, zone, byWeek = period == RecapPeriod.MONTH)
             mutableState.value = RecapState(period, recap, hasTwins = config.isConfigured)
         }

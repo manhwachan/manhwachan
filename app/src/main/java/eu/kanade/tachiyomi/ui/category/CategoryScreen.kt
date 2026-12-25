@@ -16,6 +16,10 @@ import eu.kanade.presentation.category.components.CategoryRenameDialog
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.flow.collectLatest
+import mihon.feature.vault.MakePrivate
+import mihon.feature.vault.VaultScreen
+import mihon.feature.vault.VaultViewModel
+import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.screens.LoadingScreen
 
 class CategoryScreen : Screen() {
@@ -25,6 +29,8 @@ class CategoryScreen : Screen() {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
         val viewModel = metroViewModel<CategoryViewModel>()
+        val vault = metroViewModel<VaultViewModel>()
+        val isPrivateMode by vault.lock.isOpen.collectAsStateWithLifecycle()
 
         val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -41,6 +47,15 @@ class CategoryScreen : Screen() {
             onClickRename = { viewModel.showDialog(CategoryDialog.Rename(it)) },
             onClickDelete = { viewModel.showDialog(CategoryDialog.Delete(it)) },
             onChangeOrder = viewModel::changeOrder,
+            isPrivateMode = isPrivateMode,
+            onClickPrivate = { category ->
+                if (isPrivateMode || vault.lock.hasPin) {
+                    vault.moveCategory(category, toPrivate = !isPrivateMode)
+                    context.toast(if (isPrivateMode) MR.strings.vault_taken_out else MR.strings.vault_moved)
+                } else {
+                    navigator.push(VaultScreen(MakePrivate.Library(category.id, category.name)))
+                }
+            },
             navigateUp = navigator::pop,
         )
 

@@ -17,6 +17,7 @@ class SyncRulesTest {
         chapters: List<BackupChapter> = emptyList(),
         categories: List<String> = emptyList(),
         history: List<BackupHistory> = emptyList(),
+        hidden: Boolean? = null,
     ) = SyncedManga(
         BackupManga(
             source = 1,
@@ -28,6 +29,7 @@ class SyncRulesTest {
             history = history,
         ),
         categories,
+        hidden = hidden,
     )
 
     private fun chapter(url: String, read: Boolean = false, page: Long = 0) =
@@ -54,6 +56,23 @@ class SyncRulesTest {
             entry(history = listOf(BackupHistory("/1", 1000, 5))),
         ).map(SyncRules::fingerprint)
         prints.toSet().size shouldBe prints.size
+    }
+
+    @Test
+    fun `only a decision about being private changes the fingerprint`() {
+        val prints = listOf(entry(), entry(hidden = true), entry(hidden = false))
+        prints.map(SyncRules::fingerprint).toSet().size shouldBe 3
+    }
+
+    @Test
+    fun `what's private stays that way unless the user changed it elsewhere`() {
+        val merge = PullPlan.Merge(favorite = true)
+        SyncRules.isHidden(PullPlan.TakeAccount, local = true, account = null) shouldBe true
+        SyncRules.isHidden(PullPlan.TakeAccount, local = true, account = false) shouldBe false
+        SyncRules.isHidden(merge, local = null, account = true) shouldBe true
+        SyncRules.isHidden(merge, local = true, account = false) shouldBe true
+        SyncRules.isHidden(merge, local = false, account = false) shouldBe false
+        SyncRules.isHidden(merge, local = null, account = null) shouldBe null
     }
 
     @Test

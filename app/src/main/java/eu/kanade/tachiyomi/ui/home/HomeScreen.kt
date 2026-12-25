@@ -4,9 +4,15 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Badge
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarDefaults
+import androidx.compose.material3.NavigationItemColors
+import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
@@ -20,7 +26,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -49,11 +58,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import mihon.app.di.appGraph
+import mihon.feature.pages.DownloadsTab
+import mihon.feature.pages.StartTab
 import mihon.feature.sync.RedownloadOffer
 import soup.compose.material.motion.animation.materialFadeThroughIn
 import soup.compose.material.motion.animation.materialFadeThroughOut
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.pluralStringResource
+import tachiyomi.presentation.core.i18n.stringResource
 
 object HomeScreen : Screen() {
 
@@ -69,18 +81,21 @@ object HomeScreen : Screen() {
 
     private val HomeTab.tab: eu.kanade.presentation.util.Tab
         get() = when (this) {
+            HomeTab.HOME -> StartTab
             HomeTab.LIBRARY -> LibraryTab
             HomeTab.UPDATES -> UpdatesTab
             HomeTab.HISTORY -> HistoryTab
             HomeTab.BROWSE -> BrowseTab
+            HomeTab.DOWNLOADS -> DownloadsTab
             HomeTab.MORE -> MoreTab
         }
 
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val startTab = LocalAppLayout.current.startTab.tab
         TabNavigator(
-            tab = LibraryTab,
+            tab = startTab,
             key = TabNavigatorKey,
         ) { tabNavigator ->
             // Provide usable navigator to content screen
@@ -111,11 +126,16 @@ object HomeScreen : Screen() {
                         navigationSuiteColors = NavigationSuiteDefaults.colors(
                             navigationRailContainerColor = MaterialTheme.colorScheme
                                 .surfaceColorAtElevation(3.dp),
+                            navigationBarContainerColor = if (layout.plainNavigation) {
+                                MaterialTheme.colorScheme.background
+                            } else {
+                                NavigationBarDefaults.containerColor
+                            },
                         ),
                         navigationItemVerticalArrangement = Arrangement.Center,
                         navigationItems = {
                             layout.shownTabs.fastForEach {
-                                NavigationSuiteItem(it.tab, navigationSuiteType, layout)
+                                NavigationSuiteItem(it, navigationSuiteType, layout)
                             }
                         },
                     ) {
@@ -133,6 +153,11 @@ object HomeScreen : Screen() {
                                 it.Content()
                             }
                         }
+                        if (layout.plainNavigation && !tabletUi) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                                HorizontalDivider()
+                            }
+                        }
                     }
                 }
             }
@@ -141,7 +166,7 @@ object HomeScreen : Screen() {
 
             val goToLibraryTab = { tabNavigator.current = LibraryTab }
 
-            BackHandler(enabled = tabNavigator.current != LibraryTab, onBack = goToLibraryTab)
+            BackHandler(enabled = tabNavigator.current != startTab) { tabNavigator.current = startTab }
 
             LaunchedEffect(Unit) {
                 launch {
@@ -163,6 +188,7 @@ object HomeScreen : Screen() {
                                 BrowseTab
                             }
                             is Tab.More -> MoreTab
+                            is Tab.Page -> it.page.tab
                         }
 
                         if (it is Tab.Library && it.mangaIdToOpen != null) {
@@ -179,14 +205,17 @@ object HomeScreen : Screen() {
 
     @Composable
     private fun NavigationSuiteItem(
-        tab: eu.kanade.presentation.util.Tab,
+        page: HomeTab,
         navigationSuiteType: NavigationSuiteType,
         layout: AppLayout,
     ) {
+        val tab = page.tab
         val tabNavigator = LocalTabNavigator.current
         val navigator = LocalNavigator.currentOrThrow
         val scope = rememberCoroutineScope()
         val selected = tabNavigator.current::class == tab::class
+        val title = page.name(layout.names)?.let { stringResource(it) } ?: tab.options.title
+        val icon = page.icon(layout.names, selected)?.let { rememberVectorPainter(it) } ?: tab.options.icon!!
         NavigationSuiteItem(
             navigationSuiteType = navigationSuiteType,
             selected = selected,
@@ -199,14 +228,14 @@ object HomeScreen : Screen() {
             },
             icon = {
                 Icon(
-                    painter = tab.options.icon!!,
-                    contentDescription = tab.options.title,
+                    painter = icon,
+                    contentDescription = title,
                 )
             },
             label = if (layout.tabLabels) {
                 {
                     Text(
-                        text = tab.options.title.let { if (layout.capitalLabels) it.uppercase() else it },
+                        text = title.let { if (layout.capitalLabels) it.uppercase() else it },
                         style = if (layout.capitalLabels) {
                             MaterialTheme.typography.labelSmall
                         } else {
@@ -220,6 +249,19 @@ object HomeScreen : Screen() {
                 null
             },
             badge = tabBadge(tab),
+            colors = if (layout.plainNavigation) plainItemColors() else null,
+        )
+    }
+
+    /** The selected page in another color, without a pill. */
+    @Composable
+    private fun plainItemColors(): NavigationItemColors {
+        val color = MaterialTheme.colorScheme.primary
+        return ShortNavigationBarItemDefaults.colors().copy(
+            selectedIconColor = color,
+            selectedTextColorTopIconPosition = color,
+            selectedTextColorStartIconPosition = color,
+            selectedIndicatorColor = Color.Transparent,
         )
     }
 
@@ -283,6 +325,11 @@ object HomeScreen : Screen() {
         openTabEvent.send(tab)
     }
 
+    /** Opens [page], also when it isn't in the navigation bar. */
+    suspend fun openPage(page: HomeTab) {
+        openTabEvent.send(Tab.Page(page))
+    }
+
     suspend fun showBottomNav(show: Boolean) {
         showBottomNavEvent.send(show)
     }
@@ -293,5 +340,6 @@ object HomeScreen : Screen() {
         data object History : Tab
         data class Browse(val toExtensions: Boolean = false) : Tab
         data class More(val toDownloads: Boolean) : Tab
+        data class Page(val page: HomeTab) : Tab
     }
 }

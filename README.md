@@ -38,12 +38,21 @@ Built on [Mihon](https://github.com/mihonapp/mihon), and open source like it.
 
 **Together**
 - Read together: two people on the same page, and when one scrolls, both do.
-- Profiles with your own photo or a character to customize, a username, a bio and a map of your reading days. They're private by default,
+- Profiles with your own photo or a character to customize, a banner, a status, your most read manga and a map of your reading days. They're private by default,
   and you choose what they show.
-- Friends, with what they're reading if they share it, and messages.
+- Share your manga and extensions as a file. A friend opens it, and it's added to theirs. Your history stays with you.
+- Friends, with what they're reading if they share it, and messages with pictures and GIFs.
 - Reading twin: finds the reader whose taste is closest to yours, says who it is, and lets you say hi. Only for those
   who join.
 - Block and report on every person.
+
+**Private mode**
+- A button at the top and a PIN open a dark side of the app, with its own library, history and updates.
+- 18+ manga move there by themselves. You can move any manga, or a whole category, in or out.
+- Nothing in it shows in your library, widgets, notifications, recap or profile.
+
+**Extensions**
+- Paste the address of an extension store, and everything in your languages is installed inside of the app.
 
 **Looks**
 - Mihon's own layout by default, a Mangazone style, a Webtoon style, or one you put together yourself.

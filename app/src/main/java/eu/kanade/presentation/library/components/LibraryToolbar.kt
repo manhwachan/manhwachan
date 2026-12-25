@@ -18,6 +18,7 @@ import eu.kanade.presentation.components.SearchToolbar
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.FlipToBack
+import mihon.icons.materialsymbols.rounded.Lock
 import mihon.icons.materialsymbols.rounded.SelectAll
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.Pill
@@ -32,6 +33,8 @@ fun LibraryToolbar(
     onClickUnselectAll: () -> Unit,
     onClickSelectAll: () -> Unit,
     onClickInvertSelection: () -> Unit,
+    isPrivateMode: Boolean,
+    onClickVault: () -> Unit,
     onClickFilter: () -> Unit,
     onClickRefresh: () -> Unit,
     onClickGlobalUpdate: () -> Unit,
@@ -45,6 +48,8 @@ fun LibraryToolbar(
         onClickUnselectAll = onClickUnselectAll,
         onClickSelectAll = onClickSelectAll,
         onClickInvertSelection = onClickInvertSelection,
+        isPrivateMode = isPrivateMode,
+        onClickVault = onClickVault,
     )
     else -> LibraryRegularToolbar(
         title = title,
@@ -127,6 +132,8 @@ private fun LibrarySelectionToolbar(
     onClickUnselectAll: () -> Unit,
     onClickSelectAll: () -> Unit,
     onClickInvertSelection: () -> Unit,
+    isPrivateMode: Boolean,
+    onClickVault: () -> Unit,
 ) {
     AppBar(
         titleContent = { Text(text = "$selectedCount") },
@@ -142,6 +149,11 @@ private fun LibrarySelectionToolbar(
                         title = stringResource(MR.strings.action_select_inverse),
                         icon = MaterialSymbols.Rounded.FlipToBack,
                         onClick = onClickInvertSelection,
+                    ),
+                    AppBar.Action(
+                        title = stringResource(if (isPrivateMode) MR.strings.vault_take_out else MR.strings.vault_move),
+                        icon = MaterialSymbols.Rounded.Lock,
+                        onClick = onClickVault,
                     ),
                 ),
             )

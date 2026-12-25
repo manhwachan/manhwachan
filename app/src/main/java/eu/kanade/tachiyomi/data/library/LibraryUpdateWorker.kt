@@ -48,6 +48,7 @@ import mihon.app.di.appGraph
 import mihon.core.metro.metroGraph
 import mihon.domain.chapter.interactor.FilterChaptersForDownload
 import mihon.domain.source.interactor.UpdateMangaFromRemote
+import mihon.domain.vault.HiddenManga
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.core.common.util.system.logcat
@@ -93,6 +94,8 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
     @Inject private lateinit var downloadManager: DownloadManager
 
     @Inject private lateinit var getLibraryManga: GetLibraryManga
+
+    @Inject private lateinit var hiddenManga: HiddenManga
 
     @Inject private lateinit var getManga: GetManga
 
@@ -291,12 +294,16 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                                             }
 
                                             // Sources update concurrently, and getAndSet is a separate read and write
-                                            synchronized(libraryPreferences.newUpdatesCount) {
-                                                libraryPreferences.newUpdatesCount.getAndSet { it + newChapters.size }
-                                            }
+                                            if (manga !in hiddenManga) {
+                                                synchronized(libraryPreferences.newUpdatesCount) {
+                                                    libraryPreferences.newUpdatesCount.getAndSet {
+                                                        it + newChapters.size
+                                                    }
+                                                }
 
-                                            // Convert to the manga that contains new chapters
-                                            newUpdates.add(manga to newChapters.toTypedArray())
+                                                // Convert to the manga that contains new chapters
+                                                newUpdates.add(manga to newChapters.toTypedArray())
+                                            }
                                         }
                                     } catch (e: Throwable) {
                                         val errorMessage = when (e) {
@@ -309,7 +316,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
                                             )
                                             else -> e.message
                                         }
-                                        failedUpdates.add(manga to errorMessage)
+                                        if (manga !in hiddenManga) failedUpdates.add(manga to errorMessage)
                                     }
                                 }
                             }
@@ -323,10 +330,8 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
 
         if (newUpdates.isNotEmpty()) {
             notifier.showUpdateNotifications(newUpdates)
-            if (hasDownloads.load()) {
-                downloadManager.startDownloads()
-            }
         }
+        if (hasDownloads.load()) downloadManager.startDownloads()
 
         if (failedUpdates.isNotEmpty()) {
             val errorFile = writeErrorFile(failedUpdates)

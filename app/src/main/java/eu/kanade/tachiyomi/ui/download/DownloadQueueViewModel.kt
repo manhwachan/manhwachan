@@ -13,10 +13,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import mihon.domain.vault.HiddenManga
 import kotlin.time.Duration.Companion.seconds
 
 @Inject
@@ -24,11 +25,13 @@ import kotlin.time.Duration.Companion.seconds
 @ContributesIntoMap(AppScope::class)
 class DownloadQueueViewModel(
     private val downloadManager: DownloadManager,
+    private val hiddenManga: HiddenManga,
 ) : ViewModel() {
 
     val state: StateFlow<List<DownloadQueueSection>> = downloadManager.queueState
-        .map { downloads ->
+        .combine(hiddenManga.rulesAsFlow()) { downloads, rules ->
             downloads
+                .filter { rules.isVisible(it.manga) }
                 .groupBy { it.source }
                 .map { (source, downloads) -> DownloadQueueSection(source.id, source.name, downloads) }
         }
@@ -47,11 +50,23 @@ class DownloadQueueViewModel(
     }
 
     fun clearQueue() {
-        viewModelScope.launch { downloadManager.clearQueue() }
+        viewModelScope.launch {
+            if (unlisted().isEmpty()) {
+                downloadManager.clearQueue()
+            } else {
+                downloadManager.cancelQueuedDownloads(state.value.flatMap { it.downloads })
+            }
+        }
     }
 
     fun reorder(downloads: List<Download>) {
-        viewModelScope.launch { downloadManager.reorderQueue(downloads) }
+        viewModelScope.launch { downloadManager.reorderQueue(downloads + unlisted()) }
+    }
+
+    /** Those that belong to the other mode, which mustn't get lost. */
+    private fun unlisted(): List<Download> {
+        val rules = hiddenManga.rules()
+        return downloadManager.queueState.value.filterNot { rules.isVisible(it.manga) }
     }
 
     fun cancel(downloads: List<Download>) {

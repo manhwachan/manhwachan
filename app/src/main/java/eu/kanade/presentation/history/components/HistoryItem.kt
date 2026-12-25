@@ -1,11 +1,14 @@
 package eu.kanade.presentation.history.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -21,12 +24,14 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.manga.components.MangaCover
+import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.util.lang.toTimestampString
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Delete
 import mihon.icons.materialsymbols.rounded.Favorite
+import mihon.icons.materialsymbols.rounded.KeyboardArrowRight
 import tachiyomi.domain.history.model.HistoryWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.padding
@@ -35,6 +40,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 private val HistoryItemHeight = 96.dp
+private val LargeHistoryItemHeight = 132.dp
 
 @Composable
 fun HistoryItem(
@@ -46,6 +52,10 @@ fun HistoryItem(
     onClickFavorite: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (LocalAppLayout.current.largeHistory) {
+        LargeHistoryItem(history, onClickCover, onClickResume, onClickDelete, modifier)
+        return
+    }
     Row(
         modifier = modifier
             .clickable(onClick = onClickResume)
@@ -106,6 +116,58 @@ fun HistoryItem(
                 tint = MaterialTheme.colorScheme.onSurface,
             )
         }
+    }
+}
+
+/** A bigger cover with a line under it. Held down, it asks to delete. */
+@Composable
+private fun LargeHistoryItem(
+    history: HistoryWithRelations,
+    onClickCover: () -> Unit,
+    onClickResume: () -> Unit,
+    onClickDelete: () -> Unit,
+    modifier: Modifier,
+) {
+    Column(modifier.combinedClickable(onLongClick = onClickDelete, onClick = onClickResume)) {
+        Row(
+            modifier = Modifier
+                .height(LargeHistoryItemHeight)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MangaCover.Book(
+                modifier = Modifier.fillMaxHeight(),
+                data = history.coverData,
+                onClick = onClickCover,
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = history.title,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                if (history.chapterNumber > -1) {
+                    Text(
+                        text = stringResource(MR.strings.home_read_to, formatChapterNumber(history.chapterNumber)),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            Icon(
+                imageVector = MaterialSymbols.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        HorizontalDivider()
     }
 }
 

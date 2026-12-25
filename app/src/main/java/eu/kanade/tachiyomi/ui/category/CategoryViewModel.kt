@@ -17,11 +17,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mihon.core.metro.AppCoroutineScope
+import mihon.domain.vault.HiddenManga
 import tachiyomi.domain.category.interactor.CreateCategoryWithName
 import tachiyomi.domain.category.interactor.DeleteCategory
 import tachiyomi.domain.category.interactor.GetCategories
@@ -41,6 +43,7 @@ class CategoryViewModel(
     private val deleteCategory: DeleteCategory,
     private val reorderCategory: ReorderCategory,
     private val renameCategory: RenameCategory,
+    private val hiddenManga: HiddenManga,
 ) : ViewModel() {
 
     private val _events: Channel<CategoryEvent> = Channel()
@@ -60,6 +63,8 @@ class CategoryViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), CategoryScreenState.Loading)
 
     fun createCategory(name: String) {
+        // Before it exists, so that it's never listed outside of private mode
+        if (hiddenManga.isPrivateMode.value) hiddenManga.setCategoryHidden(name, isHidden = true)
         viewModelScope.launch {
             when (createCategoryWithName.await(name)) {
                 is CreateCategoryWithName.Result.InternalError -> _events.send(CategoryEvent.InternalError)
@@ -80,7 +85,12 @@ class CategoryViewModel(
 
     fun changeOrder(category: Category, newIndex: Int) {
         viewModelScope.launch {
-            when (reorderCategory.await(category, newIndex)) {
+            // Not all of them are listed
+            val listed = (state.value as? CategoryScreenState.Success)?.categories.orEmpty()
+            val index = listed.getOrNull(newIndex)?.let { target ->
+                getCategories.await().filterNot(Category::isSystemCategory).indexOfFirst { it.id == target.id }
+            }?.takeIf { it >= 0 } ?: newIndex
+            when (reorderCategory.await(category, index)) {
                 is ReorderCategory.Result.InternalError -> _events.send(CategoryEvent.InternalError)
                 else -> {}
             }
@@ -89,6 +99,9 @@ class CategoryViewModel(
 
     fun renameCategory(category: Category, name: String) {
         viewModelScope.launch {
+            if (category.name in hiddenManga.hiddenCategoriesAsFlow().first()) {
+                hiddenManga.setCategoryHidden(name, isHidden = true)
+            }
             when (renameCategory.await(category, name)) {
                 is RenameCategory.Result.InternalError -> _events.send(CategoryEvent.InternalError)
                 else -> {}

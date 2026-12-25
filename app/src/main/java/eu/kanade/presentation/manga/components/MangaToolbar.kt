@@ -23,6 +23,8 @@ import eu.kanade.presentation.manga.DownloadAction
 import eu.kanade.presentation.theme.LocalAppLayout
 import mihon.feature.recap.SystemBarIcons
 import mihon.icons.materialsymbols.MaterialSymbols
+import mihon.icons.materialsymbols.rounded.Add
+import mihon.icons.materialsymbols.rounded.Check
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.FlipToBack
@@ -43,6 +45,7 @@ fun MangaToolbar(
     onClickRefresh: () -> Unit,
     onClickMigrate: (() -> Unit)?,
     onClickEditNotes: () -> Unit,
+    vaultAction: AppBar.OverflowAction?,
 
     // For action mode
     actionModeCounter: Int,
@@ -53,6 +56,13 @@ fun MangaToolbar(
     titleAlphaProvider: () -> Float,
     backgroundAlphaProvider: () -> Float,
     modifier: Modifier = Modifier,
+
+    // For layouts without a row of buttons on the page
+    favorite: Boolean = false,
+    onClickFavorite: (() -> Unit)? = null,
+    onClickTracking: (() -> Unit)? = null,
+    onClickWebView: (() -> Unit)? = null,
+    onClickInterval: (() -> Unit)? = null,
 ) {
     val isActionMode = actionModeCounter > 0
     val isBlurred = LocalAppLayout.current.mangaPage == MangaPageStyle.BLURRED
@@ -107,6 +117,18 @@ fun MangaToolbar(
                         )
                         return@buildList
                     }
+                    if (onClickFavorite != null) {
+                        add(
+                            AppBar.Action(
+                                title = stringResource(
+                                    if (favorite) MR.strings.manga_subscribed else MR.strings.manga_subscribe,
+                                ),
+                                icon = if (favorite) MaterialSymbols.Rounded.Check else MaterialSymbols.Rounded.Add,
+                                iconTint = MaterialTheme.colorScheme.primary,
+                                onClick = onClickFavorite,
+                            ),
+                        )
+                    }
                     if (onClickDownload != null) {
                         add(
                             AppBar.Action(
@@ -130,6 +152,13 @@ fun MangaToolbar(
                             onClick = onClickRefresh,
                         ),
                     )
+                    listOf(
+                        MR.strings.manga_tracking_tab to onClickTracking,
+                        MR.strings.action_web_view to onClickWebView,
+                        MR.strings.action_set_interval to onClickInterval,
+                    ).forEach { (title, onClick) ->
+                        if (onClick != null) add(AppBar.OverflowAction(stringResource(title), onClick))
+                    }
                     if (onClickEditCategory != null) {
                         add(
                             AppBar.OverflowAction(
@@ -160,6 +189,7 @@ fun MangaToolbar(
                             onClick = onClickEditNotes,
                         ),
                     )
+                    if (vaultAction != null) add(vaultAction)
                 },
             )
         },

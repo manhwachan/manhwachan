@@ -19,6 +19,10 @@ enum class AppTheme(val titleRes: StringResource?, val seed: Long? = null) {
     GREEN(MR.strings.theme_green, seed = 0xFF35B27A),
     PINK(MR.strings.theme_pink, seed = 0xFFF48FB6),
 
+    // Come with a layout, but can be used with any
+    VIOLET(MR.strings.theme_violet),
+    LIME(MR.strings.theme_lime),
+
     // Made from the color in the preferences
     CUSTOM(MR.strings.theme_custom),
 

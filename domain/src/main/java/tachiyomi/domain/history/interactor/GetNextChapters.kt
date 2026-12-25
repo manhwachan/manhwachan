@@ -4,7 +4,6 @@ import dev.zacsweers.metro.Inject
 import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.service.getChapterSort
-import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.interactor.GetManga
 import kotlin.math.max
 
@@ -12,11 +11,11 @@ import kotlin.math.max
 class GetNextChapters(
     private val getChaptersByMangaId: GetChaptersByMangaId,
     private val getManga: GetManga,
-    private val historyRepository: HistoryRepository,
+    private val getHistory: GetHistory,
 ) {
 
     suspend fun await(onlyUnread: Boolean = true): List<Chapter> {
-        val history = historyRepository.getLastHistory() ?: return emptyList()
+        val history = getHistory.awaitLast() ?: return emptyList()
         return await(history.mangaId, history.chapterId, onlyUnread)
     }
 

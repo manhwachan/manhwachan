@@ -47,8 +47,8 @@ class NextUpWidget : ReadingWidget<NextUpWidget.Data>() {
     override suspend fun load(context: Context, source: ReadingSource): Data {
         val day = LocalDate.now().toEpochDay()
         val manga = ReadingWidgetData.suggestion(
-            library = source.getLibraryManga.await(),
-            reading = source.historyRepository.getLastHistory()?.mangaId,
+            library = source.getLibraryManga.awaitPublic(),
+            reading = source.getHistory.awaitLastPublic()?.mangaId,
             day = day,
             leftBefore = Clock.System.now() - 14.days,
         )?.manga ?: return Data(day, null, "", null)

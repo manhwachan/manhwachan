@@ -5,6 +5,7 @@ import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -20,13 +21,16 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.ui.model.HomeTab
 import eu.kanade.presentation.more.MoreScreen
+import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.util.Tab
 import eu.kanade.presentation.util.rememberAnimatedVectorPainter
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.download.DownloadQueueScreen
+import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import eu.kanade.tachiyomi.ui.stats.StatsScreen
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,7 +41,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import mihon.feature.recap.RecapScreen
 import mihon.feature.social.FriendsScreen
+import mihon.feature.social.Profile
 import mihon.feature.social.ProfileScreen
+import mihon.feature.social.SocialViewModel
 import mihon.feature.social.TwinScreen
 import mihon.feature.sync.AccountScreen
 import mihon.feature.sync.AccountViewModel
@@ -71,8 +77,14 @@ data object MoreTab : Tab {
         val downloadQueueState by viewModel.downloadQueueState.collectAsState()
         val accountViewModel = metroViewModel<AccountViewModel>()
         val accountStatus by accountViewModel.status.collectAsState()
+        val profile by metroViewModel<SocialViewModel>().profile.collectAsState()
+        val layout = LocalAppLayout.current
+        val scope = rememberCoroutineScope()
         MoreScreen(
             accountStatus = accountStatus,
+            profile = profile?.profile ?: Profile(),
+            hiddenPages = HomeTab.entries.filter { !it.isExtra && it !in layout.shownTabs },
+            onOpenPage = { page -> scope.launch { HomeScreen.openPage(page) } },
             onClickAccount = { navigator.push(AccountScreen()) },
             onClickProfile = { navigator.push(ProfileScreen()) },
             onClickFriends = { navigator.push(FriendsScreen()) },

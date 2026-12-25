@@ -130,7 +130,9 @@ service cloud.firestore {
           && members().size() == 2
           && members()[0] < members()[1]
           && me() in members()
-          && request.resource.data.keys().hasOnly(['from', 'text', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['from', 'text', 'createdAt', 'image'])
+          // Only friends can send images
+          && (!('image' in request.resource.data) || (request.resource.data.image == true && areFriends(other())))
           && request.resource.data.from == me()
           && isText(request.resource.data.text, 200) && request.resource.data.text.size() > 0
           && request.resource.data.createdAt == request.time
@@ -138,6 +140,37 @@ service cloud.firestore {
           && !blocks(other(), me()) && !blocks(me(), other())
           && (areFriends(other()) || (message == me() && isTwin(me()) && isTwin(other())));
       }
+
+      // Apart from the messages, so that opening a chat doesn't load all of them
+      match /images/{message} {
+        allow get: if signedIn() && me() in members();
+        // Only along with the message that it belongs to
+        allow create: if signedIn()
+          && members().size() == 2
+          && me() in members()
+          && request.resource.data.keys().hasOnly(['from', 'data'])
+          && request.resource.data.from == me()
+          && isText(request.resource.data.data, 900000)
+          && !exists(/databases/$(database)/documents/chats/$(chat)/messages/$(message))
+          && getAfter(/databases/$(database)/documents/chats/$(chat)/messages/$(message)).data.from == me()
+          && getAfter(/databases/$(database)/documents/chats/$(chat)/messages/$(message)).data.image == true;
+      }
+    }
+
+    // The pictures of a profile, seen by whoever sees the profile
+    match /showcases/{userId} {
+      allow get: if signedIn() && (me() == userId
+        || (!blocks(userId, me())
+          && (letsMeIn(userId) || get(/databases/$(database)/documents/profiles/$(userId)).data.public)));
+      allow create, update: if signedIn() && me() == userId
+        && request.resource.data.keys().hasOnly(['banner', 'status', 'titles', 'counts', 'covers', 'pinned'])
+        && isText(request.resource.data.banner, 60000)
+        && isText(request.resource.data.status, 60)
+        && isTexts(request.resource.data.titles, 12, 200)
+        && request.resource.data.counts is list && request.resource.data.counts.size() <= 12
+        && isText(request.resource.data.covers, 200000)
+        && request.resource.data.pinned is int;
+      allow delete: if signedIn() && me() == userId;
     }
 
     // Only read in the Firebase console

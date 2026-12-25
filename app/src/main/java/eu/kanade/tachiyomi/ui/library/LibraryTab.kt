@@ -10,9 +10,12 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -26,33 +29,43 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.domain.ui.model.HomeTab
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.library.DeleteLibraryMangaDialog
 import eu.kanade.presentation.library.LibrarySettingsDialog
+import eu.kanade.presentation.library.components.LibraryBar
 import eu.kanade.presentation.library.components.LibraryContent
 import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.manga.components.LibraryBottomActionMenu
 import eu.kanade.presentation.more.onboarding.GETTING_STARTED_URL
+import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.util.Tab
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.library.LibraryUpdateWorker
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
+import eu.kanade.tachiyomi.ui.home.name
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
+import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import mihon.feature.migration.config.MigrationConfigScreen
+import mihon.feature.pages.MySeries
+import mihon.feature.vault.MakePrivate
+import mihon.feature.vault.VaultScreen
+import mihon.feature.vault.VaultViewModel
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.model.LibraryManga
+import tachiyomi.domain.library.model.sort
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -76,12 +89,30 @@ data object LibraryTab : Tab {
             )
         }
 
+    /** Whether the library with categories was opened from the list that some layouts have in its place. */
+    private var isOpenedFromList by mutableStateOf(false)
+    private var isListShown = false
+
     override suspend fun onReselect(navigator: Navigator) {
+        if (isListShown) return
         requestOpenSettingsSheet()
     }
 
     @Composable
     override fun Content() {
+        val hasList = LocalAppLayout.current.seriesList
+        val isList = hasList && !isOpenedFromList
+        SideEffect { isListShown = isList }
+        if (isList) {
+            MySeries(onOpenLibrary = { isOpenedFromList = true })
+        } else {
+            BackHandler(enabled = hasList) { isOpenedFromList = false }
+            Library()
+        }
+    }
+
+    @Composable
+    private fun Library() {
         val navigator = LocalNavigator.currentOrThrow
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
@@ -89,6 +120,8 @@ data object LibraryTab : Tab {
 
         val viewModel = metroViewModel<LibraryViewModel>()
         val settingsViewModel = metroViewModel<LibrarySettingsViewModel>()
+        val vault = metroViewModel<VaultViewModel>()
+        val isPrivateMode by vault.lock.isOpen.collectAsStateWithLifecycle()
         val state by viewModel.state.collectAsStateWithLifecycle()
 
         val snackbarHostState = remember { SnackbarHostState() }
@@ -109,7 +142,10 @@ data object LibraryTab : Tab {
         Scaffold(
             topBar = { scrollBehavior ->
                 val title = state.getToolbarTitle(
-                    defaultTitle = stringResource(MR.strings.label_library),
+                    defaultTitle = stringResource(
+                        HomeTab.LIBRARY.name(LocalAppLayout.current.names)
+                            .takeIf { !LocalAppLayout.current.seriesList } ?: MR.strings.label_library,
+                    ),
                     defaultCategoryTitle = stringResource(MR.strings.label_default),
                     page = state.coercedActiveCategoryIndex,
                 )
@@ -120,6 +156,22 @@ data object LibraryTab : Tab {
                     onClickUnselectAll = viewModel::clearSelection,
                     onClickSelectAll = viewModel::selectAll,
                     onClickInvertSelection = viewModel::invertSelection,
+                    isPrivateMode = isPrivateMode,
+                    onClickVault = {
+                        val ids = state.selection.toList()
+                        viewModel.clearSelection()
+                        when {
+                            isPrivateMode -> {
+                                vault.move(ids, toPrivate = false)
+                                context.toast(MR.strings.vault_taken_out)
+                            }
+                            vault.lock.hasPin -> {
+                                vault.move(ids, toPrivate = true)
+                                context.toast(MR.strings.vault_moved)
+                            }
+                            else -> navigator.push(VaultScreen(MakePrivate.Entries(ids)))
+                        }
+                    },
                     onClickFilter = viewModel::showSettingsDialog,
                     onClickRefresh = { scope.launch { onClickRefresh(state.activeCategory) } },
                     onClickGlobalUpdate = { scope.launch { onClickRefresh(null) } },
@@ -214,6 +266,18 @@ data object LibraryTab : Tab {
                         getDisplayMode = { viewModel.getDisplayMode() },
                         getColumnsForOrientation = { viewModel.getColumnsForOrientation(it) },
                         getItemsForCategory = { state.getItemsForCategory(it) },
+                        header = {
+                            if (LocalAppLayout.current.libraryBar) {
+                                val category = state.activeCategory
+                                LibraryBar(
+                                    count = category?.let(state::getItemCountForCategory)
+                                        ?: category?.let { state.getItemsForCategory(it).size }
+                                        ?: 0,
+                                    sort = category.sort.type,
+                                    onClick = viewModel::showSettingsDialog,
+                                )
+                            }
+                        },
                     )
                 }
             }
@@ -282,7 +346,10 @@ data object LibraryTab : Tab {
 
     // For invoking search from other screen
     private val queryEvent = Channel<String>()
-    suspend fun search(query: String) = queryEvent.send(query)
+    suspend fun search(query: String) {
+        isOpenedFromList = true
+        queryEvent.send(query)
+    }
 
     // For opening settings sheet in LibraryController
     private val requestSettingsSheetEvent = Channel<Unit>()

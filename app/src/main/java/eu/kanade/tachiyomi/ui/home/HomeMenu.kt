@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Badge
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
@@ -18,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,6 +34,8 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.LocalOpenMenu
+import eu.kanade.presentation.components.LocalPrivateModeButton
+import eu.kanade.presentation.components.PrivateModeButton
 import eu.kanade.presentation.more.AppLogo
 import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
 import eu.kanade.tachiyomi.ui.download.DownloadQueueScreen
@@ -39,24 +44,33 @@ import kotlinx.coroutines.launch
 import mihon.feature.recap.RecapScreen
 import mihon.feature.restore.RestorePointsScreen
 import mihon.feature.restore.rememberBackupPicker
+import mihon.feature.sharing.ShareLibraryScreen
 import mihon.feature.social.FriendsScreen
+import mihon.feature.social.MessagesScreen
 import mihon.feature.social.ProfileScreen
+import mihon.feature.social.SocialViewModel
 import mihon.feature.social.TwinScreen
 import mihon.feature.sync.AccountScreen
 import mihon.feature.sync.AccountViewModel
 import mihon.feature.together.ReadTogetherScreen
+import mihon.feature.vault.VaultScreen
+import mihon.feature.vault.VaultViewModel
 import mihon.feature.widgets.WidgetsScreen
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
+import mihon.icons.materialsymbols.rounded.Chat
 import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Edit
+import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.rounded.Group
 import mihon.icons.materialsymbols.rounded.LocalLibrary
+import mihon.icons.materialsymbols.rounded.Lock
 import mihon.icons.materialsymbols.rounded.Palette
 import mihon.icons.materialsymbols.rounded.Person
 import mihon.icons.materialsymbols.rounded.Schedule
 import mihon.icons.materialsymbols.rounded.Settings
+import mihon.icons.materialsymbols.rounded.Share
 import mihon.icons.materialsymbols.rounded.Widgets
 import mihon.icons.materialsymbols.roundedfilled.PlayArrow
 import tachiyomi.i18n.MR
@@ -74,7 +88,15 @@ fun HomeMenu(content: @Composable () -> Unit) {
         // Swiping sideways already changes the category or page
         gesturesEnabled = state.isOpen,
     ) {
-        CompositionLocalProvider(LocalOpenMenu provides { scope.launch { state.open() } }) {
+        val navigator = LocalNavigator.currentOrThrow
+        val lock = metroViewModel<VaultViewModel>().lock
+        val isPrivateMode by lock.isOpen.collectAsState()
+        CompositionLocalProvider(
+            LocalOpenMenu provides { scope.launch { state.open() } },
+            LocalPrivateModeButton provides PrivateModeButton(isPrivateMode) {
+                if (isPrivateMode) lock.close() else navigator.push(VaultScreen())
+            },
+        ) {
             content()
         }
     }
@@ -87,6 +109,11 @@ private fun MenuSheet(state: DrawerState) {
     val navigator = LocalNavigator.currentOrThrow
     val scope = rememberCoroutineScope()
     val account by metroViewModel<AccountViewModel>().status.collectAsState()
+    val social = metroViewModel<SocialViewModel>()
+    val unread by social.unread.collectAsState()
+    LaunchedEffect(state.isOpen, account.isSignedIn) {
+        if (state.isOpen && account.isSignedIn) social.loadUnread()
+    }
     val open: (Screen) -> Unit = { screen ->
         scope.launch {
             // Without the animation, so that it isn't still open when coming back
@@ -110,6 +137,12 @@ private fun MenuSheet(state: DrawerState) {
                 icon = MaterialSymbols.Rounded.Person,
                 onClick = { open(AccountScreen()) },
             )
+            MenuItem(
+                title = stringResource(MR.strings.social_messages),
+                icon = MaterialSymbols.Rounded.Chat,
+                count = unread,
+                onClick = { open(MessagesScreen()) },
+            )
             MenuDivider()
             MenuItem(stringResource(MR.strings.label_profile), MaterialSymbols.Rounded.Edit) { open(ProfileScreen()) }
             MenuItem(stringResource(MR.strings.label_friends), MaterialSymbols.Rounded.Group) { open(FriendsScreen()) }
@@ -121,6 +154,22 @@ private fun MenuSheet(state: DrawerState) {
                 open(RecapScreen())
             }
             MenuDivider()
+            MenuItem(stringResource(MR.strings.share_library), MaterialSymbols.Rounded.Share) {
+                open(ShareLibraryScreen())
+            }
+            val lock = metroViewModel<VaultViewModel>().lock
+            val isPrivateMode by lock.isOpen.collectAsState()
+            if (isPrivateMode) {
+                MenuItem(stringResource(MR.strings.vault_leave), MaterialSymbols.Rounded.Eyeglasses2) {
+                    scope.launch { state.close() }
+                    lock.close()
+                }
+                MenuItem(stringResource(MR.strings.vault_change_pin), MaterialSymbols.Rounded.Lock) {
+                    open(VaultScreen())
+                }
+            } else {
+                MenuItem(stringResource(MR.strings.vault), MaterialSymbols.Rounded.Eyeglasses2) { open(VaultScreen()) }
+            }
             MenuItem(stringResource(MR.strings.combine_backup), MaterialSymbols.Rounded.Add) {
                 scope.launch { state.close() }
                 pickBackup()
@@ -144,13 +193,18 @@ private fun MenuSheet(state: DrawerState) {
 }
 
 @Composable
-private fun MenuItem(title: String, icon: ImageVector, onClick: () -> Unit) {
+internal fun MenuItem(title: String, icon: ImageVector, count: Int = 0, onClick: () -> Unit) {
     NavigationDrawerItem(
         label = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         selected = false,
         onClick = onClick,
         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
         icon = { Icon(icon, contentDescription = null) },
+        badge = if (count > 0) {
+            { Badge(containerColor = MaterialTheme.colorScheme.primary) { Text(count.toString()) } }
+        } else {
+            null
+        },
     )
 }
 

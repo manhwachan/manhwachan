@@ -12,6 +12,22 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+## [Manhwa Chan v1.0.2] - 2026-12-25
+### Added
+- Private mode: a button at the top, opened with a PIN, that turns the app dark and shows a library, history and updates of its own. It ends when you leave the app
+- What's 18+ moves to private mode by itself once you've set a PIN, going by its genres, title, description and extension. Any manga can be moved either way, and so can a whole category
+- Pictures, GIFs and memes in messages between friends
+- Import extensions: paste the address of an extension store, and the app finds what it has in your languages and installs all of it
+- Share my library: sends your manga and extensions as a file that a friend adds to theirs, without your history, progress, notes or trackers
+- Messages has its own page, and a place in the side menu that counts the conversations with something new
+
+### Changed
+- Profiles have a new page, with a banner, a status and a grid of the manga you read the most, of which you can pin three
+- Profiles, the recap and shared libraries never include what's private or 18+
+- The Webtoon and Mangazone layouts are rebuilt, with their own home, series, downloads and manga pages. Mihon stays the default
+- Extensions are installed inside of the app, without Android asking about each one. Another way can be chosen under Settings, Advanced
+- Changing your profile picture opens the gallery
+
 ## [Manhwa Chan v1.0.1.5] - 2026-12-25
 ### Added
 - A side menu with your account, profile, friends, reading twin, read together, recap, colors and layout, opened from the top left of Library, Updates, History and Browse

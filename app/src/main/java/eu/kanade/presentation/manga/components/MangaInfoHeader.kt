@@ -203,7 +203,7 @@ fun MangaInfoBox(
             else -> MaterialTheme.colorScheme.onSurface
         }
         CompositionLocalProvider(LocalContentColor provides contentColor) {
-            if (!isTabletUi) {
+            if (!isTabletUi && style != MangaPageStyle.CENTERED) {
                 MangaAndSourceTitlesSmall(
                     topPadding = topPadding,
                     bottomPadding = bottomPadding,
@@ -222,6 +222,7 @@ fun MangaInfoBox(
                     isStubSource = isStubSource,
                     onCoverClick = onCoverClick,
                     doSearch = doSearch,
+                    coverWidth = if (isTabletUi) 0.65f else 0.42f,
                 )
             }
         }
@@ -407,6 +408,7 @@ private fun MangaAndSourceTitlesLarge(
     isStubSource: Boolean,
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
+    coverWidth: Float,
 ) {
     Column(
         modifier = Modifier
@@ -415,7 +417,7 @@ private fun MangaAndSourceTitlesLarge(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         MangaCover.Book(
-            modifier = Modifier.fillMaxWidth(0.65f),
+            modifier = Modifier.fillMaxWidth(coverWidth),
             data = ImageRequest.Builder(LocalContext.current)
                 .data(manga)
                 .crossfade(true)

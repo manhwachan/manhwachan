@@ -152,4 +152,31 @@
         <item quantity="one">A novel in %s chapter</item>
         <item quantity="other">A novel in %s chapters</item>
     </plurals>
+
+    <plurals name="library_num_manga">
+        <item quantity="one">%1$s manga</item>
+        <item quantity="other">%1$s manga</item>
+    </plurals>
+
+    <plurals name="library_num_unread">
+        <item quantity="one">%1$s unread</item>
+        <item quantity="other">%1$s unread</item>
+    </plurals>
+
+    <plurals name="manga_num_episodes">
+        <item quantity="one">%1$s episode</item>
+        <item quantity="other">%1$s episodes</item>
+    </plurals>
+    <plurals name="share_num_extensions">
+        <item quantity="one">%d extension</item>
+        <item quantity="other">%d extensions</item>
+    </plurals>
+    <plurals name="import_extensions_found">
+        <item quantity="one">%d extension found</item>
+        <item quantity="other">%d extensions found</item>
+    </plurals>
+    <plurals name="import_extensions_done">
+        <item quantity="one">%d extension installed</item>
+        <item quantity="other">%d extensions installed</item>
+    </plurals>
 </resources>

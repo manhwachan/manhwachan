@@ -4,6 +4,7 @@ import dev.zacsweers.metro.Inject
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import mihon.domain.vault.HiddenManga
 import tachiyomi.domain.manga.interactor.FetchInterval
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
@@ -14,6 +15,7 @@ import kotlin.time.Instant
 @Inject
 class UpdateManga(
     private val mangaRepository: MangaRepository,
+    private val hiddenManga: HiddenManga,
     private val fetchInterval: FetchInterval,
 ) {
 
@@ -62,6 +64,7 @@ class UpdateManga(
     }
 
     suspend fun awaitUpdateFavorite(mangaId: Long, favorite: Boolean): Boolean {
+        if (favorite) hiddenManga.keepPrivate(mangaRepository.getMangaById(mangaId))
         val update = when (favorite) {
             true -> MangaUpdate(mangaId) { favoriteAt = Clock.System.now() }
             false -> MangaUpdate(mangaId) { favoriteAt = null }

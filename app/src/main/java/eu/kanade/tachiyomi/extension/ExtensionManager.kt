@@ -36,6 +36,7 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.extension.interactor.UpdateExtensionStores
+import mihon.domain.extension.model.ContentWarning
 import mihon.domain.extension.model.ExtensionStore
 import mihon.domain.extension.repository.ExtensionStoreRepository
 import tachiyomi.core.common.util.system.logcat
@@ -121,6 +122,11 @@ class ExtensionManager(
         initialized.await()
         return loadedExtensionMapFlow.value.values.toList()
     }
+
+    /** The ids of the sources from extensions that are only for adults. */
+    suspend fun adultSources(): List<Long> = getLoadedExtensions()
+        .filter { it.contentWarning == ContentWarning.NSFW }
+        .flatMap { extension -> extension.sources.map { it.id } }
 
     suspend fun getNotLoadedExtensions(): List<Extension.NotLoaded> {
         initialized.await()
@@ -269,8 +275,8 @@ class ExtensionManager(
      *
      * @param extension The extension to be installed.
      */
-    fun installExtension(extension: Extension.Available): Flow<InstallStep> {
-        return installer.downloadAndInstall(extension)
+    fun installExtension(extension: Extension.Available, privately: Boolean = false): Flow<InstallStep> {
+        return installer.downloadAndInstall(extension, privately)
     }
 
     /**

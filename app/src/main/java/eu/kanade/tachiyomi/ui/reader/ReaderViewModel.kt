@@ -81,6 +81,7 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.source.interactor.UpdateMangaFromRemote
+import mihon.domain.vault.HiddenManga
 import mihon.feature.recap.FinishedManga
 import mihon.feature.recap.finishedManga
 import tachiyomi.core.common.preference.toggle
@@ -129,6 +130,7 @@ class ReaderViewModel(
     private val getChaptersByMangaId: GetChaptersByMangaId,
     private val getNextChapters: GetNextChapters,
     private val upsertHistory: UpsertHistory,
+    private val hiddenManga: HiddenManga,
     private val historyRepository: HistoryRepository,
     private val updateChapter: UpdateChapter,
     private val setMangaViewerFlags: SetMangaViewerFlags,
@@ -798,6 +800,7 @@ class ReaderViewModel(
             val sessionReadDuration = chapterReadStartTime?.let { (endTime - it).inWholeMilliseconds } ?: 0
             chapterReadStartTime = null
 
+            manga?.let(hiddenManga::keepPrivate)
             upsertHistory.await(HistoryUpdate(chapterId, endTime, sessionReadDuration))
         }
     }

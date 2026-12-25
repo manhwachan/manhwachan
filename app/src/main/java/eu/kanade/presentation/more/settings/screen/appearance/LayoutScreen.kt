@@ -1,5 +1,6 @@
 package eu.kanade.presentation.more.settings.screen.appearance
 
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -44,15 +45,21 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.domain.ui.model.AccountStyle
 import eu.kanade.domain.ui.model.AppLayout
+import eu.kanade.domain.ui.model.ChapterStyle
 import eu.kanade.domain.ui.model.CoverCorners
 import eu.kanade.domain.ui.model.HeaderStyle
+import eu.kanade.domain.ui.model.HomeStyle
 import eu.kanade.domain.ui.model.HomeTab
 import eu.kanade.domain.ui.model.LayoutPreset
 import eu.kanade.domain.ui.model.MangaPageStyle
+import eu.kanade.domain.ui.model.PageNames
+import eu.kanade.domain.ui.model.ReadBar
 import eu.kanade.domain.ui.model.TabRowStyle
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.manga.components.MangaCover
@@ -81,6 +88,7 @@ class LayoutScreen : Screen() {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
         val preferences = remember { context.appGraph.layoutPreferences }
+        val uiPreferences = remember { context.appGraph.uiPreferences }
         val libraryPreferences = remember { context.appGraph.libraryPreferences }
         val preset by preferences.preset.collectAsState()
         val layout by remember { preferences.changes() }.collectAsState(remember { preferences.current() })
@@ -102,7 +110,18 @@ class LayoutScreen : Screen() {
                     .padding(contentPadding)
                     .padding(vertical = MaterialTheme.padding.small),
             ) {
-                PresetRow(selected = preset, custom = layout, onSelect = preferences::select)
+                PresetRow(selected = preset, custom = layout, onSelect = {
+                    val theme = uiPreferences.appTheme.get()
+                    preferences.select(it)
+                    // Colors are only read when the page is made
+                    if (uiPreferences.appTheme.get() != theme) (context as? Activity)?.let(ActivityCompat::recreate)
+                })
+                Text(
+                    text = stringResource(MR.strings.layout_colors_note),
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 if (preset == LayoutPreset.CUSTOM) {
                     LayoutEditor(
                         layout = layout.copy(libraryDisplay = display.serialize(), libraryColumns = columns),
@@ -318,6 +337,16 @@ private fun LayoutEditor(layout: AppLayout, onEdit: ((AppLayout) -> AppLayout) -
         checked = layout.roundBadges,
         onCheckedChanged = { value -> onEdit { it.copy(roundBadges = value) } },
     )
+    SwitchPreferenceWidget(
+        title = stringResource(MR.strings.layout_library_bar),
+        checked = layout.libraryBar,
+        onCheckedChanged = { value -> onEdit { it.copy(libraryBar = value) } },
+    )
+    SwitchPreferenceWidget(
+        title = stringResource(MR.strings.layout_series_list),
+        checked = layout.seriesList,
+        onCheckedChanged = { value -> onEdit { it.copy(seriesList = value) } },
+    )
 
     PreferenceGroupHeader(title = stringResource(MR.strings.layout_pages))
     Choice(
@@ -332,10 +361,48 @@ private fun LayoutEditor(layout: AppLayout, onEdit: ((AppLayout) -> AppLayout) -
         selected = layout.mangaPage,
         onSelect = { value -> onEdit { it.copy(mangaPage = value) } },
     )
+    Choice(
+        title = MR.strings.layout_chapters,
+        options = ChapterStyle.entries.map { it to it.titleRes },
+        selected = layout.chapters,
+        onSelect = { value -> onEdit { it.copy(chapters = value) } },
+    )
+    Choice(
+        title = MR.strings.layout_read_bar,
+        options = ReadBar.entries.map { it to it.titleRes },
+        selected = layout.readBar,
+        onSelect = { value -> onEdit { it.copy(readBar = value) } },
+    )
+    if (layout.readBar == ReadBar.NONE) {
+        SwitchPreferenceWidget(
+            title = stringResource(MR.strings.layout_wide_read),
+            checked = layout.wideReadButton,
+            onCheckedChanged = { value -> onEdit { it.copy(wideReadButton = value) } },
+        )
+    }
+    if (HomeTab.HOME in layout.shownTabs) {
+        Choice(
+            title = MR.strings.layout_home,
+            options = HomeStyle.entries.map { it to it.titleRes },
+            selected = layout.home,
+            onSelect = { value -> onEdit { it.copy(home = value) } },
+        )
+    }
+    Choice(
+        title = MR.strings.layout_account,
+        options = AccountStyle.entries.map { it to it.titleRes },
+        selected = layout.account,
+        onSelect = { value -> onEdit { it.copy(account = value) } },
+    )
     SwitchPreferenceWidget(
-        title = stringResource(MR.strings.layout_wide_read),
-        checked = layout.wideReadButton,
-        onCheckedChanged = { value -> onEdit { it.copy(wideReadButton = value) } },
+        title = stringResource(MR.strings.layout_centered_titles),
+        checked = layout.centeredTitles,
+        onCheckedChanged = { value -> onEdit { it.copy(centeredTitles = value) } },
+    )
+    SwitchPreferenceWidget(
+        title = stringResource(MR.strings.layout_large_history),
+        checked = layout.largeHistory,
+        onCheckedChanged = { value -> onEdit { it.copy(largeHistory = value) } },
     )
 
     PreferenceGroupHeader(title = stringResource(MR.strings.layout_navigation))
@@ -348,6 +415,17 @@ private fun LayoutEditor(layout: AppLayout, onEdit: ((AppLayout) -> AppLayout) -
             onEdit = onEdit,
         )
     }
+    Choice(
+        title = MR.strings.layout_names,
+        options = PageNames.entries.map { it to it.titleRes },
+        selected = layout.names,
+        onSelect = { value -> onEdit { it.copy(names = value) } },
+    )
+    SwitchPreferenceWidget(
+        title = stringResource(MR.strings.layout_plain_navigation),
+        checked = layout.plainNavigation,
+        onCheckedChanged = { value -> onEdit { it.copy(plainNavigation = value) } },
+    )
     SwitchPreferenceWidget(
         title = stringResource(MR.strings.layout_navigation_labels),
         checked = layout.tabLabels,

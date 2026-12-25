@@ -21,10 +21,12 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
+import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.domain.manga.model.hasCustomCover
 import eu.kanade.domain.manga.model.toSManga
 import eu.kanade.presentation.browse.components.RemoveMangaDialog
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
+import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.NavigatorAdaptiveSheet
 import eu.kanade.presentation.manga.ChapterSettingsDialog
 import eu.kanade.presentation.manga.DuplicateMangaDialog
@@ -58,9 +60,14 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.feature.migration.config.MigrationConfigScreen
 import mihon.feature.migration.dialog.MigrateMangaDialog
+import mihon.feature.vault.MakePrivate
+import mihon.feature.vault.VaultScreen
+import mihon.feature.vault.VaultViewModel
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
 
 class MangaScreen(
@@ -92,6 +99,10 @@ class MangaScreen(
 
         val successState = state as MangaViewModel.State.Success
         val isHttpSource = remember { successState.source is HttpSource }
+        val vault = metroViewModel<VaultViewModel>()
+        val isPrivate by remember(successState.manga) { vault.isHidden(successState.manga) }
+            .collectAsStateWithLifecycle(null)
+        val isPrivateMode by vault.lock.isOpen.collectAsStateWithLifecycle()
 
         LaunchedEffect(successState.manga, viewModel.source) {
             if (isHttpSource) {
@@ -169,6 +180,30 @@ class MangaScreen(
             onChapterSelected = viewModel::toggleSelection,
             onAllChapterSelected = viewModel::toggleAllSelection,
             onInvertSelection = viewModel::invertSelection,
+            vaultAction = when {
+                isPrivate == false && !isPrivateMode -> AppBar.OverflowAction(
+                    title = stringResource(MR.strings.vault_move),
+                    onClick = {
+                        if (vault.lock.hasPin) {
+                            vault.move(listOf(mangaId), toPrivate = true)
+                            context.toast(MR.strings.vault_moved)
+                            navigator.popUntilRoot()
+                        } else {
+                            navigator.push(VaultScreen(MakePrivate.Entries(listOf(mangaId))))
+                        }
+                    },
+                )
+                isPrivate == true && isPrivateMode -> AppBar.OverflowAction(
+                    title = stringResource(MR.strings.vault_take_out),
+                    onClick = {
+                        vault.move(listOf(mangaId), toPrivate = false)
+                        context.toast(MR.strings.vault_taken_out)
+                        navigator.popUntilRoot()
+                    },
+                )
+                // Whoever finds a private one by searching doesn't get to know that it is
+                else -> null
+            },
         )
 
         var showScanlatorsDialog by remember { mutableStateOf(false) }
