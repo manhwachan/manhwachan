@@ -58,6 +58,8 @@ class ExtensionImporter(
         return result
     }
 
+    suspend fun countInstalled(): Int = extensionManager.getLoadedExtensions().size
+
     /** Those in the user's stores that aren't installed yet, in the languages they read. */
     suspend fun findMissing(): List<Extension.Available> {
         val installed = extensionManager.getLoadedExtensions() + extensionManager.getNotLoadedExtensions()

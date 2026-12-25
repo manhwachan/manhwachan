@@ -133,6 +133,17 @@ internal fun ImportExtensionsContent(
                     style = MaterialTheme.typography.bodySmall,
                 )
                 if (state.isLoading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (state.installed > 0 && progress == null) {
+                    Text(
+                        text = pluralStringResource(
+                            MR.plurals.import_extensions_done,
+                            state.installed,
+                            state.installed,
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
             }
         }
         if (progress != null) {
@@ -220,6 +231,7 @@ class ImportExtensionsViewModel(
 
     data class State(
         val extensions: List<Extension.Available> = emptyList(),
+        val installed: Int = 0,
         val isLoading: Boolean = false,
         val hasFailed: Boolean = false,
         val isImported: Boolean = false,
@@ -238,7 +250,7 @@ class ImportExtensionsViewModel(
     fun find() {
         viewModelScope.launch {
             val missing = withContext(Dispatchers.Default) { importer.findMissing() }
-            mutableState.update { it.copy(extensions = missing) }
+            mutableState.update { it.copy(extensions = missing, installed = importer.countInstalled()) }
         }
     }
 
@@ -250,7 +262,7 @@ class ImportExtensionsViewModel(
             val result = importer.addStore(url)
             val missing = withContext(Dispatchers.Default) { importer.findMissing() }
             mutableState.value =
-                State(missing, hasFailed = result.isFailure, isImported = result.isSuccess)
+                State(missing, importer.countInstalled(), hasFailed = result.isFailure, isImported = result.isSuccess)
         }
     }
 

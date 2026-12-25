@@ -263,9 +263,9 @@ class ReadTogether(
                 logcat(LogPriority.WARN, e) { "Lost the connection to the room" }
             }
             if (isGone) {
-                mutableEnded.tryEmit(Unit)
-                // Cancels this too
+                // Cancels this too. Before telling, so that whoever hears of it doesn't find the room still open
                 close()
+                mutableEnded.tryEmit(Unit)
                 return
             }
             update(isConnected = false)

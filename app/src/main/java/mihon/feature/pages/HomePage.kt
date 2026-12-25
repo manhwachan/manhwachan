@@ -7,9 +7,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,10 +27,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -49,10 +51,12 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
@@ -68,24 +72,29 @@ import eu.kanade.presentation.more.AppLogo
 import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.presentation.util.Tab
 import eu.kanade.presentation.util.formatChapterNumber
+import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.data.coil.InstalledSourceIcon
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import kotlinx.coroutines.launch
+import mihon.feature.extensions.ImportExtensionsScreen
 import mihon.feature.social.SocialViewModel
 import mihon.icons.materialsymbols.MaterialSymbols
-import mihon.icons.materialsymbols.automirroredrounded.ArrowForward
 import mihon.icons.materialsymbols.rounded.Check
+import mihon.icons.materialsymbols.rounded.Download
 import mihon.icons.materialsymbols.rounded.Explore
 import mihon.icons.materialsymbols.rounded.Home
 import mihon.icons.materialsymbols.rounded.KeyboardArrowRight
 import mihon.icons.materialsymbols.rounded.Search
 import tachiyomi.domain.history.model.HistoryWithRelations
+import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.interactor.GetRemoteManga
 import tachiyomi.i18n.MR
+import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
@@ -94,7 +103,7 @@ import tachiyomi.presentation.core.screens.EmptyScreenAction
 import tachiyomi.presentation.core.screens.LoadingScreen
 
 private const val MAX_BANNERS = 8
-private const val MAX_IN_ROW = 15
+private const val MAX_IN_ROW = 30
 private const val MAX_RANKED = 9
 
 data object StartTab : Tab {
@@ -118,55 +127,68 @@ data object StartTab : Tab {
         val scope = rememberCoroutineScope()
         val viewModel = metroViewModel<PagesViewModel>()
         val shelf by viewModel.shelf.collectAsState()
-        val catalog by viewModel.catalog.collectAsState()
+        val discovery by viewModel.discovery.collectAsState()
+        val isRefreshing by viewModel.isRefreshing.collectAsState()
         val profile by metroViewModel<SocialViewModel>().profile.collectAsState()
 
-        LaunchedEffect(Unit) { viewModel.loadCatalog() }
+        LaunchedEffect(Unit) { viewModel.startDiscovery() }
         LaunchedEffect(shelf.isLoading) {
             if (!shelf.isLoading) (context as? MainActivity)?.ready = true
         }
 
         HomePage(
             shelf = shelf,
-            catalog = catalog,
+            discovery = discovery,
             name = profile?.profile?.name.orEmpty(),
-            onSearch = { navigator.push(GlobalSearchScreen()) },
-            onOpen = { navigator.push(MangaScreen(it.id, fromSource = !it.favorite)) },
-            onContinue = { history -> scope.launch { viewModel.chapterToContinue(history)?.let(context::read) } },
-            onOpenLibrary = { scope.launch { HomeScreen.openTab(HomeScreen.Tab.Library()) } },
-            onOpenSources = { scope.launch { HomeScreen.openTab(HomeScreen.Tab.Browse()) } },
-            onBrowse = { isLatest ->
-                catalog?.let {
-                    val listing = if (isLatest) GetRemoteManga.QUERY_LATEST else GetRemoteManga.QUERY_POPULAR
-                    navigator.push(BrowseSourceScreen(it.sourceId, listing))
-                }
-            },
+            isRefreshing = isRefreshing,
+            actions = HomeActions(
+                onRefresh = viewModel::refresh,
+                onSearch = { navigator.push(GlobalSearchScreen()) },
+                onOpen = { navigator.push(MangaScreen(it.id, fromSource = !it.favorite)) },
+                onContinue = { history -> scope.launch { viewModel.chapterToContinue(history)?.let(context::read) } },
+                onOpenLibrary = { scope.launch { HomeScreen.openTab(HomeScreen.Tab.Library()) } },
+                onOpenSources = { scope.launch { HomeScreen.openTab(HomeScreen.Tab.Browse()) } },
+                onImport = { navigator.push(ImportExtensionsScreen()) },
+                onOpenSource = { navigator.push(BrowseSourceScreen(it, GetRemoteManga.QUERY_POPULAR)) },
+                onLoad = viewModel::load,
+                onLoadMore = viewModel::loadMore,
+            ),
         )
     }
 }
 
 /** What there is to do on the page. */
-private class HomeActions(
-    val onOpen: (Manga) -> Unit,
-    val onContinue: (HistoryWithRelations) -> Unit,
-    val onOpenLibrary: () -> Unit,
-    val onBrowse: (isLatest: Boolean) -> Unit,
+internal class HomeActions(
+    val onRefresh: () -> Unit = {},
+    val onSearch: () -> Unit = {},
+    val onOpen: (Manga) -> Unit = {},
+    val onContinue: (HistoryWithRelations) -> Unit = {},
+    val onOpenLibrary: () -> Unit = {},
+    val onOpenSources: () -> Unit = {},
+    val onImport: () -> Unit = {},
+    val onOpenSource: (Long) -> Unit = {},
+    /** Called when a source without anything to show yet comes into view. */
+    val onLoad: (Long) -> Unit = {},
+    val onLoadMore: () -> Unit = {},
 )
+
+/** What the sources have, put together for the page. */
+private class Offers(val discovery: Discovery, library: List<LibraryManga>) {
+    val popular = discovery.popular
+    val latest = discovery.latest
+    val picks = discovery.picks(library)
+}
 
 @Composable
 internal fun HomePage(
     shelf: Shelf,
-    catalog: Catalog?,
+    discovery: Discovery,
     name: String,
-    onSearch: () -> Unit,
-    onOpen: (Manga) -> Unit,
-    onContinue: (HistoryWithRelations) -> Unit,
-    onOpenLibrary: () -> Unit,
-    onOpenSources: () -> Unit,
-    onBrowse: (isLatest: Boolean) -> Unit,
+    isRefreshing: Boolean,
+    actions: HomeActions,
 ) {
     val isBigCover = LocalAppLayout.current.home == HomeStyle.BIG_COVER
-    val actions = HomeActions(onOpen, onContinue, onOpenLibrary, onBrowse)
+    val offers = remember(discovery, shelf.library) { Offers(discovery, shelf.library) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var genre by rememberSaveable { mutableStateOf("") }
 
@@ -182,7 +204,7 @@ internal fun HomePage(
                             AppBar.Action(
                                 title = stringResource(MR.strings.action_search),
                                 icon = MaterialSymbols.Rounded.Search,
-                                onClick = onSearch,
+                                onClick = actions.onSearch,
                             ),
                         ),
                     )
@@ -193,26 +215,52 @@ internal fun HomePage(
     ) { contentPadding ->
         when {
             shelf.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
-            catalog == null && shelf.library.isEmpty() && shelf.recent.isEmpty() -> EmptyScreen(
+            discovery.sources.isEmpty() && shelf.library.isEmpty() && shelf.recent.isEmpty() -> EmptyScreen(
                 stringRes = MR.strings.home_empty,
                 modifier = Modifier.padding(contentPadding),
                 actions = listOf(
-                    EmptyScreenAction(MR.strings.home_add_sources, MaterialSymbols.Rounded.Explore, onOpenSources),
+                    EmptyScreenAction(
+                        MR.strings.import_extensions,
+                        MaterialSymbols.Rounded.Download,
+                        actions.onImport,
+                    ),
+                    EmptyScreenAction(
+                        MR.strings.home_add_sources,
+                        MaterialSymbols.Rounded.Explore,
+                        actions.onOpenSources,
+                    ),
                 ),
             )
-            else -> LazyColumn(contentPadding = contentPadding) {
-                when {
-                    isBigCover -> bigCoverPage(shelf, catalog, name, genre, { genre = it }, actions)
-                    tab == 0 -> sectionsPage(shelf, catalog, actions)
-                    else -> {
-                        val isLatest = tab == 2
-                        val all = catalog?.let { if (isLatest) it.latest else it.popular }.orEmpty()
-                        coverRows(all.ifEmpty { shelf.library.map { it.manga } }, ranked = false, onOpen)
-                        if (all.isNotEmpty()) item("more") { MoreButton { onBrowse(isLatest) } }
+            else -> PullRefresh(
+                refreshing = isRefreshing,
+                enabled = discovery.sources.isNotEmpty(),
+                onRefresh = actions.onRefresh,
+                indicatorPadding = contentPadding,
+            ) {
+                LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = contentPadding) {
+                    when {
+                        isBigCover -> bigCoverPage(shelf, offers, name, genre, { genre = it }, actions)
+                        tab == 0 -> sectionsPage(shelf, offers, actions) { tab = it }
+                        else -> {
+                            val all = if (tab == 2) offers.latest else offers.popular
+                            coverRows(all.ifEmpty { shelf.library.map { it.manga } }, ranked = false, actions.onOpen)
+                            if (discovery.tried < discovery.sources.size) {
+                                item("more") { LoadMore(discovery, actions.onLoadMore) }
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+}
+
+/** At the end of the page, so that more sources are asked for once it's reached. */
+@Composable
+private fun LoadMore(discovery: Discovery, onLoadMore: () -> Unit) {
+    LaunchedEffect(discovery.round, discovery.tried) { onLoadMore() }
+    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator()
     }
 }
 
@@ -242,13 +290,14 @@ private fun TextTabs(selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
-private fun banners(shelf: Shelf, catalog: Catalog?): List<Manga> =
-    (catalog?.popular.orEmpty().ifEmpty { shelf.updated.map { it.manga } }.ifEmpty { shelf.library.map { it.manga } })
+private fun banners(shelf: Shelf, offers: Offers): List<Manga> =
+    (offers.popular.ifEmpty { shelf.updated.map { it.manga } }.ifEmpty { shelf.library.map { it.manga } })
         .take(MAX_BANNERS)
 
 /** A wide banner and rows of covers under it. */
-private fun LazyListScope.sectionsPage(shelf: Shelf, catalog: Catalog?, actions: HomeActions) {
-    item("banners") { Banners(banners(shelf, catalog), ratio = 16f / 9f, actions.onOpen) }
+private fun LazyListScope.sectionsPage(shelf: Shelf, offers: Offers, actions: HomeActions, onTab: (Int) -> Unit) {
+    item("banners") { Banners(banners(shelf, offers), ratio = 16f / 9f, actions.onOpen) }
+    sourceStrip(offers.discovery.sources, hasMark = true, actions)
     if (shelf.updated.isNotEmpty()) {
         item("hot") {
             Section(stringResource(MR.strings.home_hot), hasMark = true, onMore = actions.onOpenLibrary) {
@@ -276,47 +325,127 @@ private fun LazyListScope.sectionsPage(shelf: Shelf, catalog: Catalog?, actions:
             }
         }
     }
-    if (catalog != null) {
-        if (catalog.popular.isNotEmpty()) {
-            item("recommended") {
-                Section(
-                    title = stringResource(MR.strings.home_recommended),
-                    hasMark = true,
-                    onMore = { actions.onBrowse(false) },
+    mangaRow("picks", offers.picks, offers, actions, hasMark = true, onMore = { onTab(1) }) {
+        stringResource(MR.strings.home_picks)
+    }
+    mangaRow("new", offers.latest, offers, actions, hasMark = true, onMore = { onTab(2) }) {
+        stringResource(MR.strings.home_whats_new)
+    }
+    sourceRows(offers.discovery, hasMark = true, actions)
+    item("end") { Spacer(Modifier.height(24.dp)) }
+}
+
+/** @param title in the row's own words, as it's only known once it's drawn. */
+private fun LazyListScope.mangaRow(
+    key: String,
+    manga: List<Manga>,
+    offers: Offers,
+    actions: HomeActions,
+    hasMark: Boolean,
+    onMore: (() -> Unit)? = null,
+    title: @Composable () -> String,
+) {
+    if (manga.isEmpty()) return
+    item(key) {
+        Section(title(), hasMark, onMore) {
+            items(manga.take(MAX_IN_ROW), key = { it.id }) { item ->
+                CoverCard(item, above = null, below = offers.discovery.nameOf(item)) { actions.onOpen(item) }
+            }
+        }
+    }
+}
+
+/** Every source, to go to what it has. */
+private fun LazyListScope.sourceStrip(sources: List<HomeSource>, hasMark: Boolean, actions: HomeActions) {
+    if (sources.isEmpty()) return
+    item("sources") {
+        Section(
+            title = stringResource(MR.strings.home_sources, sources.size),
+            hasMark = hasMark,
+            onMore = actions.onOpenSources,
+        ) {
+            items(sources, key = { it.id }) { source ->
+                Column(
+                    modifier = Modifier
+                        .width(72.dp)
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable(role = Role.Button) { actions.onOpenSource(source.id) }
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    items(catalog.popular.drop(MAX_BANNERS).ifEmpty { catalog.popular }.take(MAX_IN_ROW)) { manga ->
-                        CoverCard(manga, above = null, below = manga.author) { actions.onOpen(manga) }
-                    }
+                    HomeSourceIcon(source.id, 52.dp)
+                    Detail(source.name)
                 }
             }
         }
-        if (catalog.latest.isNotEmpty()) {
-            item("new") {
-                Section(
-                    title = stringResource(MR.strings.home_new, catalog.name),
-                    hasMark = true,
-                    onMore = { actions.onBrowse(true) },
-                ) {
-                    items(catalog.latest.take(MAX_IN_ROW)) { manga ->
-                        CoverCard(manga, above = null, below = manga.author) { actions.onOpen(manga) }
+    }
+}
+
+/** A row for each source, which is only asked for what it has once it comes into view. */
+private fun LazyListScope.sourceRows(discovery: Discovery, hasMark: Boolean, actions: HomeActions) {
+    items(discovery.sources, key = { "source-${it.id}" }) { source ->
+        LaunchedEffect(source.id, discovery.round) { actions.onLoad(source.id) }
+        val catalog = discovery.catalogs[source.id]
+        val manga = catalog?.run { latest.ifEmpty { popular } }.orEmpty()
+        val onOpenSource = { actions.onOpenSource(source.id) }
+        Column {
+            SectionTitle(source.name, hasMark = false, onMore = onOpenSource, isWordy = hasMark) {
+                HomeSourceIcon(source.id, 28.dp)
+            }
+            when {
+                manga.isNotEmpty() -> CoverRow {
+                    items(manga.take(MAX_IN_ROW), key = { it.id }) { item ->
+                        CoverCard(item, above = null, below = item.author) { actions.onOpen(item) }
+                    }
+                }
+                catalog != null || source.id in discovery.failed -> Text(
+                    text = stringResource(MR.strings.home_unreachable),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button, onClick = onOpenSource)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                else -> CoverRow {
+                    items(4) {
+                        Spacer(
+                            Modifier
+                                .padding(bottom = 38.dp)
+                                .size(108.dp)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh, pageCoverShape),
+                        )
                     }
                 }
             }
         }
     }
-    item("end") { Spacer(Modifier.height(24.dp)) }
+}
+
+@Composable
+private fun HomeSourceIcon(sourceId: Long, size: Dp) {
+    val default = painterResource(R.mipmap.ic_default_source)
+    AsyncImage(
+        model = InstalledSourceIcon(sourceId),
+        contentDescription = null,
+        modifier = Modifier.size(size).clip(MaterialTheme.shapes.medium),
+        placeholder = default,
+        error = default,
+    )
 }
 
 /** A big cover from edge to edge, the user's series and what else there is. */
 private fun LazyListScope.bigCoverPage(
     shelf: Shelf,
-    catalog: Catalog?,
+    offers: Offers,
     name: String,
     genre: String,
     onGenre: (String) -> Unit,
     actions: HomeActions,
 ) {
-    item("banners") { Banners(banners(shelf, catalog), ratio = 8f / 5f, actions.onOpen) }
+    item("banners") { Banners(banners(shelf, offers), ratio = 8f / 5f, actions.onOpen) }
+    sourceStrip(offers.discovery.sources, hasMark = false, actions)
     if (shelf.library.isNotEmpty()) {
         item("series") {
             Section(stringResource(MR.strings.page_my_series), hasMark = false, onMore = actions.onOpenLibrary) {
@@ -327,28 +456,16 @@ private fun LazyListScope.bigCoverPage(
             }
         }
     }
-    val owned = shelf.library.mapTo(mutableSetOf()) { it.id }
-    val picks = catalog?.run { (latest + popular.drop(MAX_BANNERS)).filter { it.id !in owned }.distinctBy { it.id } }
-        .orEmpty()
-        .ifEmpty { shelf.library.filter { !it.hasStarted }.map { it.manga } }
-    if (picks.isNotEmpty()) {
-        item("picks") {
-            Section(
-                title = if (name.isBlank()) {
-                    stringResource(MR.strings.home_picks)
-                } else {
-                    stringResource(MR.strings.home_recommendations_for, name)
-                },
-                hasMark = false,
-                onMore = if (catalog != null) ({ actions.onBrowse(true) }) else null,
-            ) {
-                items(picks.take(MAX_IN_ROW), key = { it.id }) { manga ->
-                    CoverCard(manga, above = manga.genre?.firstOrNull(), below = manga.author) { actions.onOpen(manga) }
-                }
-            }
+    val picks = offers.picks.ifEmpty { shelf.library.filter { !it.hasStarted }.map { it.manga } }
+    mangaRow("picks", picks, offers, actions, hasMark = false) {
+        if (name.isBlank()) {
+            stringResource(MR.strings.home_picks)
+        } else {
+            stringResource(MR.strings.home_recommendations_for, name)
         }
     }
-    val ranked = catalog?.popular.orEmpty().ifEmpty { shelf.library.map { it.manga } }
+    mangaRow("new", offers.latest, offers, actions, hasMark = false) { stringResource(MR.strings.home_whats_new) }
+    val ranked = offers.popular.ifEmpty { shelf.library.map { it.manga } }
     val genres = ranked.flatMap { it.genre.orEmpty() }.groupingBy { it }.eachCount()
         .filterValues { it >= 3 }.entries.sortedByDescending { it.value }.take(8).map { it.key }
     item("categories") {
@@ -357,13 +474,14 @@ private fun LazyListScope.bigCoverPage(
                 title = stringResource(MR.strings.home_by_category).takeIf { genres.isNotEmpty() }
                     ?: stringResource(MR.strings.popular),
                 hasMark = false,
-                onMore = if (catalog != null) ({ actions.onBrowse(false) }) else null,
+                onMore = null,
             )
             if (genres.isNotEmpty()) GenrePills(genres, genre, onGenre)
         }
     }
     val chosen = if (genre in genres) ranked.filter { genre in it.genre.orEmpty() } else ranked
     coverRows(chosen.take(MAX_RANKED), ranked = true, actions.onOpen)
+    sourceRows(offers.discovery, hasMark = false, actions)
     item("end") { Spacer(Modifier.height(24.dp)) }
 }
 
@@ -417,17 +535,31 @@ private fun Section(
 ) {
     Column {
         SectionTitle(title, hasMark, onMore)
-        LazyRow(
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            content = content,
-        )
+        CoverRow(content)
     }
 }
 
-/** @param hasMark whether there's a small colored bar before the title and words, not an arrow, after it. */
 @Composable
-private fun SectionTitle(title: String, hasMark: Boolean, onMore: (() -> Unit)?) {
+private fun CoverRow(content: LazyListScope.() -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        content = content,
+    )
+}
+
+/**
+ * @param hasMark whether there's a small colored bar before the title.
+ * @param isWordy whether there are words, not an arrow, after it.
+ */
+@Composable
+private fun SectionTitle(
+    title: String,
+    hasMark: Boolean,
+    onMore: (() -> Unit)?,
+    isWordy: Boolean = hasMark,
+    icon: (@Composable () -> Unit)? = null,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -443,6 +575,7 @@ private fun SectionTitle(title: String, hasMark: Boolean, onMore: (() -> Unit)?)
                     .background(MaterialTheme.colorScheme.primary, CircleShape),
             )
         }
+        if (icon != null) Box(Modifier.padding(end = 8.dp)) { icon() }
         Text(
             text = title,
             modifier = Modifier.weight(1f),
@@ -452,7 +585,7 @@ private fun SectionTitle(title: String, hasMark: Boolean, onMore: (() -> Unit)?)
             style = MaterialTheme.typography.titleMedium,
         )
         if (onMore != null) {
-            if (hasMark) {
+            if (isWordy) {
                 Text(
                     text = stringResource(MR.strings.home_more),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -625,13 +758,5 @@ private fun LazyListScope.coverRows(manga: List<Manga>, ranked: Boolean, onOpen:
             }
             repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
         }
-    }
-}
-
-@Composable
-private fun MoreButton(onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-        Text(stringResource(MR.strings.home_more))
-        Icon(MaterialSymbols.AutoMirroredRounded.ArrowForward, contentDescription = null, Modifier.size(18.dp))
     }
 }

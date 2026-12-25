@@ -13,21 +13,29 @@ import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.MangasPage
+import eu.kanade.tachiyomi.source.online.HttpSource
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import logcat.LogPriority
 import mihon.domain.manga.model.toDomainManga
 import mihon.domain.vault.HiddenManga
@@ -43,7 +51,6 @@ import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
-import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -69,20 +76,11 @@ data class Shelf(
         get() = library.filter { it.unreadCount > 0 }.sortedByDescending { it.latestUpload }
 }
 
-/** What a source has to offer. */
-@Immutable
-data class Catalog(
-    val sourceId: Long,
-    val name: String,
-    val popular: List<Manga>,
-    val latest: List<Manga>,
-)
-
 @Inject
 @ViewModelKey
 @ContributesIntoMap(AppScope::class)
 class PagesViewModel(
-    getLibraryManga: GetLibraryManga,
+    private val getLibraryManga: GetLibraryManga,
     getHistory: GetHistory,
     private val getManga: GetManga,
     private val getNextChapters: GetNextChapters,
@@ -107,23 +105,87 @@ class PagesViewModel(
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds.inWholeMilliseconds), Shelf(isLoading = true))
 
-    private val mutableCatalog = MutableStateFlow<Catalog?>(null)
+    private val mutableDiscovery = MutableStateFlow(Discovery())
 
-    /** Null while loading, and when there's no source or it can't be reached. */
-    val catalog: StateFlow<Catalog?> = mutableCatalog
+    /** Without what belongs to the other side of private mode. */
+    val discovery: StateFlow<Discovery> = combine(mutableDiscovery, hiddenManga.rulesAsFlow()) { all, rules ->
+        val sources = all.sources.filter { rules.isSourceVisible(it.id) }
+        val ids = sources.mapTo(HashSet()) { it.id }
+        fun List<Manga>.shown() = if (rules.isPrivateMode) this else filterNot { rules.isHidden(it) }
+        all.copy(
+            sources = sources,
+            catalogs = all.catalogs.filterKeys { it in ids }
+                .mapValues { (_, it) -> it.copy(popular = it.popular.shown(), latest = it.latest.shown()) },
+            failed = all.failed intersect ids,
+        )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, Discovery())
 
-    private var hasAskedForCatalog = false
+    private val mutableIsRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = mutableIsRefreshing
 
-    fun loadCatalog() {
-        if (hasAskedForCatalog) return
-        hasAskedForCatalog = true
+    // Only used on the main thread
+    private val asked = mutableSetOf<Long>()
+    private val slots = Semaphore(AT_ONCE)
+    private val loads = CoroutineScope(
+        viewModelScope.coroutineContext + SupervisorJob(viewModelScope.coroutineContext[Job]),
+    )
+    private var hasStarted = false
+
+    fun startDiscovery() {
+        if (hasStarted) return
+        hasStarted = true
         viewModelScope.launch {
-            preferredSource().collectLatest { source ->
-                // Another one's manga mustn't stay behind when private mode ends
-                if (mutableCatalog.value?.sourceId != source?.id) mutableCatalog.value = null
-                if (source != null && !basePreferences.downloadedOnly.get()) mutableCatalog.value = catalog(source)
+            homeSources().collect { sources ->
+                val ids = sources.mapTo(HashSet()) { it.id }
+                asked.retainAll(ids)
+                mutableDiscovery.update { old ->
+                    old.copy(
+                        sources = sources,
+                        catalogs = old.catalogs.filterKeys { it in ids },
+                        failed = old.failed intersect ids,
+                    )
+                }
+                if (sources.take(Discovery.BATCH).any { it.id !in asked }) loadMore()
             }
         }
+    }
+
+    /** Asks the next sources what they have, unless some still have to answer. */
+    fun loadMore() {
+        val state = mutableDiscovery.value
+        if (state.tried < asked.size) return
+        state.sources.filter { it.id !in asked }.take(Discovery.BATCH).forEach { load(it.id) }
+    }
+
+    fun load(sourceId: Long) {
+        if (!asked.add(sourceId)) return
+        loads.launch {
+            val catalog = slots.withPermit { sourceManager.get(sourceId)?.let { catalog(it) } }
+            // Uninstalled or hidden in the meantime
+            if (sourceId !in asked) return@launch
+            mutableDiscovery.update {
+                if (catalog == null) {
+                    it.copy(failed = it.failed + sourceId)
+                } else {
+                    it.copy(catalogs = it.catalogs + (sourceId to catalog))
+                }
+            }
+            val state = mutableDiscovery.value
+            if (state.tried < asked.size) return@launch
+            mutableIsRefreshing.value = false
+            // Sources come and go, and a few that are down shouldn't leave the page empty
+            if (state.catalogs.size < Discovery.BATCH / 2 && asked.size < MAX_TRIED) loadMore()
+        }
+    }
+
+    fun refresh() {
+        loads.coroutineContext.cancelChildren()
+        asked.clear()
+        mutableDiscovery.update { Discovery(it.sources, round = it.round + 1) }
+        mutableIsRefreshing.value = mutableDiscovery.value.sources.isNotEmpty()
+        loadMore()
     }
 
     suspend fun chapterToContinue(history: HistoryWithRelations): Chapter? =
@@ -147,34 +209,49 @@ class PagesViewModel(
             .sortedBy { it.first.title.lowercase() }
     }
 
-    /** The source the user browsed last, else a pinned one, else any that isn't hidden. */
-    private fun preferredSource(): Flow<Source?> = combine(sourceManager.sources, hiddenManga.rulesAsFlow()) {
-            _,
-            rules,
-        ->
-        val online = sourceManager.getOnlineSources()
-            .filter { rules.isSourceVisible(it.id) }
-            .filter { it.id.toString() !in sourcePreferences.disabledSources.get() }
+    /** Those the user browsed last, pinned and reads from come first. */
+    private fun homeSources(): Flow<List<HomeSource>> = combine(
+        sourceManager.sources,
+        hiddenManga.rulesAsFlow(),
+        sourcePreferences.enabledLanguages.changes(),
+        sourcePreferences.disabledSources.changes(),
+        basePreferences.downloadedOnly.changes(),
+    ) { _, rules, languages, disabled, downloadedOnly ->
+        if (downloadedOnly) return@combine emptyList()
         val pinned = sourcePreferences.pinnedSources.get()
-        online.find { it.id == sourcePreferences.lastUsedSource.get() }
-            ?: online.find { it.id.toString() in pinned }
-            ?: online.firstOrNull()
-    }.distinctUntilChanged { old, new -> old?.id == new?.id }
+        val lastUsed = sourcePreferences.lastUsedSource.get()
+        val inLibrary = getLibraryManga.await().groupingBy { it.manga.source }.eachCount()
+        val sources = sourceManager.getOnlineSources()
+            .filter { it.lang in languages && it.id.toString() !in disabled && rules.isSourceVisible(it.id) }
+            .sortedWith(
+                compareByDescending<HttpSource> { rules.isPrivateMode && hiddenManga.isAdultSource(it.id) }
+                    .thenByDescending { it.id == lastUsed }
+                    .thenByDescending { it.id.toString() in pinned }
+                    .thenByDescending { inLibrary[it.id] ?: 0 }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
+            )
+        val names = sources.groupingBy { it.name }.eachCount()
+        sources.map {
+            val isOneOfMany = names.getValue(it.name) > 1
+            HomeSource(it.id, if (isOneOfMany) "${it.name} (${it.lang.uppercase()})" else it.name)
+        }
+    }
+        .flowOn(Dispatchers.IO)
+        .distinctUntilChanged()
 
     private suspend fun catalog(source: Source): Catalog? = withContext(Dispatchers.IO) {
-        coroutineScope {
+        withTimeoutOrNull(MAX_WAIT) {
             val popular = async { source.page { getPopularManga(1) } }
             val latest = async { if (source.supportsLatest) source.page { getLatestUpdates(1) } else emptyList() }
-            Catalog(source.id, source.name, popular.await(), latest.await())
+            Catalog(source.id, popular.await(), latest.await())
                 .takeIf { it.popular.isNotEmpty() || it.latest.isNotEmpty() }
         }
     }
 
     private suspend fun Source.page(request: suspend Source.() -> MangasPage): List<Manga> = try {
         networkToLocalManga(request().mangas.map { it.toDomainManga(id) }).distinctBy { it.id }
-    } catch (e: CancellationException) {
-        throw e
     } catch (e: Throwable) {
+        currentCoroutineContext().ensureActive()
         // Extensions can throw anything; the page then does without
         logcat(LogPriority.WARN, e) { "Couldn't load $name for the home page" }
         emptyList()
@@ -182,5 +259,12 @@ class PagesViewModel(
 
     private companion object {
         const val MAX_OTHERS = 100
+
+        /** Sources loading at the same time. */
+        const val AT_ONCE = 4
+
+        /** Sources tried by themselves when those before them had nothing. */
+        const val MAX_TRIED = 30
+        val MAX_WAIT = 25.seconds
     }
 }

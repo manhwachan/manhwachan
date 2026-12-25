@@ -33,11 +33,13 @@ import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.domain.ui.model.HomeTab
 import eu.kanade.presentation.components.LocalOpenMenu
 import eu.kanade.presentation.components.LocalPrivateModeButton
 import eu.kanade.presentation.components.PrivateModeButton
 import eu.kanade.presentation.more.AppLogo
 import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
+import eu.kanade.presentation.theme.LocalAppLayout
 import eu.kanade.tachiyomi.ui.download.DownloadQueueScreen
 import eu.kanade.tachiyomi.ui.setting.SettingsScreen
 import kotlinx.coroutines.launch
@@ -64,6 +66,7 @@ import mihon.icons.materialsymbols.rounded.Edit
 import mihon.icons.materialsymbols.rounded.Eyeglasses2
 import mihon.icons.materialsymbols.rounded.Favorite
 import mihon.icons.materialsymbols.rounded.Group
+import mihon.icons.materialsymbols.rounded.Home
 import mihon.icons.materialsymbols.rounded.LocalLibrary
 import mihon.icons.materialsymbols.rounded.Lock
 import mihon.icons.materialsymbols.rounded.Palette
@@ -132,6 +135,14 @@ private fun MenuSheet(state: DrawerState) {
                     .padding(vertical = 24.dp)
                     .width(176.dp),
             )
+            if (HomeTab.HOME !in LocalAppLayout.current.shownTabs) {
+                MenuItem(stringResource(MR.strings.label_home), MaterialSymbols.Rounded.Home) {
+                    scope.launch {
+                        state.snapTo(DrawerValue.Closed)
+                        HomeScreen.openPage(HomeTab.HOME)
+                    }
+                }
+            }
             MenuItem(
                 title = account.email.ifEmpty { stringResource(MR.strings.account_card_title) },
                 icon = MaterialSymbols.Rounded.Person,

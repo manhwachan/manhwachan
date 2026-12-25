@@ -12,6 +12,17 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+## [Manhwa Chan v1.0.2.5] - 2026-12-25
+### Added
+- Home shows what's new and picks for you from all of your sources, instead of only one. Picks go by the genres and sources in your library, and leave out what you already have
+- Home has a row for each source, and all of them at the top. Tap one to see everything it has
+- Pull down on Home to load everything again
+- Home is in the side menu for the layouts that don't have it at the bottom, like Mihon's
+- Import extensions says how many are installed
+
+### Fixed
+- When a friend closes the room you read in together, it is closed on your side before the app says so
+
 ## [Manhwa Chan v1.0.2] - 2026-12-25
 ### Added
 - Private mode: a button at the top, opened with a PIN, that turns the app dark and shows a library, history and updates of its own. It ends when you leave the app

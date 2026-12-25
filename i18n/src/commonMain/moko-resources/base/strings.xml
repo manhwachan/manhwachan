@@ -1494,6 +1494,9 @@
     <string name="home_continue">Continue reading</string>
     <string name="home_my_updates">My updates</string>
     <string name="home_picks">Top picks for you</string>
+    <string name="home_whats_new">What's new</string>
+    <string name="home_sources">Your sources (%1$d)</string>
+    <string name="home_unreachable">Nothing came from here. Tap to open it</string>
     <string name="home_by_category">Popular series by category</string>
     <string name="home_more">More…</string>
     <string name="home_start">Start reading</string>
