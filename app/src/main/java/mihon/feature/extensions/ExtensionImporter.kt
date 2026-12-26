@@ -3,6 +3,7 @@ package mihon.feature.extensions
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.extension.model.Extension
@@ -35,10 +36,18 @@ class ExtensionImporter(
     @AppCoroutineScope private val scope: CoroutineScope,
     private val extensionManager: ExtensionManager,
     private val preferences: SourcePreferences,
+    private val basePreferences: BasePreferences,
     private val getExtensionStores: GetExtensionStores,
     private val addExtensionStore: AddExtensionStore,
 ) {
     private val mutableProgress = MutableStateFlow<ImportProgress?>(null)
+
+    /** Nothing is installed before the user has said how. */
+    var installsInApp: Boolean?
+        get() = basePreferences.extensionInstaller.choice
+        set(value) {
+            basePreferences.extensionInstaller.choice = value
+        }
 
     /** Of [start], which goes on after leaving the page. */
     val progress = mutableProgress.asStateFlow()
@@ -90,13 +99,15 @@ class ExtensionImporter(
         extensions: List<Extension.Available>,
         onProgress: (done: Int) -> Unit,
     ): List<Extension.Available> = coroutineScope {
-        val slots = Semaphore(AT_ONCE)
+        val inApp = installsInApp == true
+        // Android asks about them one after the other
+        val slots = Semaphore(if (inApp) AT_ONCE else 1)
         val done = AtomicInteger()
         extensions
             .map { extension ->
                 async {
                     val step = slots.withPermit {
-                        extensionManager.installExtension(extension, privately = true).firstOrNull { it.isCompleted() }
+                        extensionManager.installExtension(extension, privately = inApp).firstOrNull { it.isCompleted() }
                     }
                     onProgress(done.incrementAndGet())
                     extension.takeIf { step != InstallStep.Installed }

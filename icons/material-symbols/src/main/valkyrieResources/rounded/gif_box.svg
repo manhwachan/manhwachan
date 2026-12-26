@@ -1,0 +1,5 @@
+<!--
+  'gif_box', drawn for Manhwa Chan to go with Material Symbols Rounded.
+  SPDX-License-Identifier: Apache-2.0
+-->
+<svg xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 -960 960 960" width="24"><path d="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560ZM280-380q-17 0-28.5-11.5T240-420v-120q0-17 11.5-28.5T280-580h110v50h-100v100h50v-60h50v70q0 17-11.5 28.5T350-380h-70ZM440-380v-200h50v200h-50ZM540-380v-200h180v50H590v40h90v50h-90v60h-50Z"/></svg>

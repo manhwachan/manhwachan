@@ -26,8 +26,17 @@ class ExtensionInstallerPreference(
         }
     }
 
-    // Inside of the app, so that Android doesn't ask about each one
-    override fun defaultValue() = ExtensionInstaller.PRIVATE
+    // Android asks about each one, unless the user chose otherwise
+    override fun defaultValue() = if (context.hasMiuiPackageInstaller) {
+        ExtensionInstaller.LEGACY
+    } else {
+        ExtensionInstaller.PACKAGEINSTALLER
+    }
+
+    /** Whether the app installs extensions by itself, inside of it. Null until the user has said so. */
+    var choice: Boolean?
+        get() = if (isSet()) get() == ExtensionInstaller.PRIVATE else null
+        set(value) = set(if (value == true) ExtensionInstaller.PRIVATE else defaultValue())
 
     private fun check(value: ExtensionInstaller): ExtensionInstaller {
         when (value) {

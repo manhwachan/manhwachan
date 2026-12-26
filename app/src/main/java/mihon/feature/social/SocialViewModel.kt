@@ -21,6 +21,7 @@ import mihon.feature.sync.SyncPreferences
 import mihon.feature.sync.cloud.CloudException
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
+import java.io.File
 import java.io.IOException
 import kotlin.time.Duration.Companion.seconds
 
@@ -39,6 +40,7 @@ sealed interface SocialEvent {
 class SocialViewModel(
     private val social: Social,
     private val chatImages: ChatImageCache,
+    private val keptStickers: KeptStickers,
     syncPreferences: SyncPreferences,
 ) : ViewModel() {
 
@@ -78,6 +80,9 @@ class SocialViewModel(
     private val mutableMe = MutableStateFlow("")
     val me = mutableMe.asStateFlow()
 
+    /** What the user kept from chats to send again. */
+    val kept = keptStickers.all
+
     private var chat: Job? = null
     private var latestMessage: String? = null
 
@@ -110,9 +115,9 @@ class SocialViewModel(
         if (state.person != null) mutablePerson.value = state.copy(showcase = social.showcase(id) ?: Showcase())
     }
 
-    /** The image of a message in the chat with [id], null if it can't be shown. */
-    suspend fun image(id: String, messageId: String): ByteArray? = try {
-        chatImages.get(messageId) { social.image(id, messageId) }
+    /** What goes with a [message] in the chat with [id], null if it can't be shown. */
+    suspend fun file(id: String, message: Message): ByteArray? = try {
+        chatImages.get(message.id, message.attachment is Attachment.Voice) { social.image(id, message.id) }
     } catch (e: IOException) {
         logcat(LogPriority.WARN, e)
         null
@@ -239,14 +244,38 @@ class SocialViewModel(
             if (mutableMessages.value == null) eventChannel.send(SocialEvent.Show(MR.strings.social_hi_sent))
         }
 
-    fun sendImage(id: String, image: ChatImage?) {
-        if (image == null) {
-            eventChannel.trySend(SocialEvent.Show(MR.strings.social_photo_failed))
+    /** @param file null if it couldn't be made, which [failed] tells. */
+    fun sendFile(id: String, file: ChatFile?, failed: StringResource = MR.strings.social_photo_failed) {
+        if (file == null) {
+            eventChannel.trySend(SocialEvent.Show(failed))
             return
         }
         act(denied = MR.strings.social_error_cant_message) {
-            social.send(id, if (image.isAnimated) "GIF" else "Picture", isFriend = true, image)
+            social.send(id, file.text, isFriend = true, file)
             mutableMessages.value = social.messages(id)
+        }
+    }
+
+    fun loadStickers() = keepSticker { load() }
+
+    fun keep(picture: ByteArray) = keepSticker {
+        keep(picture)
+        eventChannel.send(SocialEvent.Show(MR.strings.social_sticker_added))
+    }
+
+    fun remove(sticker: File) = keepSticker { remove(sticker) }
+
+    fun send(id: String, sticker: File) = keepSticker { sendFile(id, read(sticker)) }
+
+    /** They're files of this device, so none of it takes a connection. */
+    private fun keepSticker(block: suspend KeptStickers.() -> Unit) {
+        viewModelScope.launch {
+            try {
+                keptStickers.block()
+            } catch (e: IOException) {
+                logcat(LogPriority.WARN, e)
+                eventChannel.send(SocialEvent.Show(MR.strings.social_photo_failed))
+            }
         }
     }
 

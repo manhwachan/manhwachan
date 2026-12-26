@@ -25,12 +25,17 @@ import java.io.File
 import java.io.IOException
 import kotlin.math.max
 
-/** @property data the file, as text. */
-class ChatImage(val data: String, val isAnimated: Boolean)
+/**
+ * What goes along with a message.
+ *
+ * @property data the file, as text.
+ * @property text says what it is, see [attachment].
+ */
+class ChatFile(val data: String, val text: String)
 
 /** What Firestore can keep in one record, less some space for the rest of it. */
 internal const val CHAT_IMAGE_LENGTH = 900_000
-private const val MAX_BYTES = CHAT_IMAGE_LENGTH / 4 * 3
+internal const val MAX_BYTES = CHAT_IMAGE_LENGTH / 4 * 3
 
 private const val MAX_FILE = 30 * 1024 * 1024
 private const val PICTURE_SIZE = 1080
@@ -40,7 +45,7 @@ private const val MAX_DIMENSION = 2160
  * The image at [uri], made small enough to be sent. GIFs and moving stickers keep moving. Others are drawn anew, so where
  * and when a photo was taken isn't in there. Null if it can't be read.
  */
-suspend fun chatImage(context: Context, uri: Uri): ChatImage? = withContext(Dispatchers.IO) {
+suspend fun chatImage(context: Context, uri: Uri): ChatFile? = withContext(Dispatchers.IO) {
     try {
         val file = context.contentResolver.openInputStream(uri)?.use { input ->
             val bytes = ByteArrayOutputStream()
@@ -60,9 +65,9 @@ suspend fun chatImage(context: Context, uri: Uri): ChatImage? = withContext(Disp
             else -> null
         }
         if (moving != null) {
-            ChatImage(Base64.encodeToString(moving, Base64.NO_WRAP), isAnimated = true)
+            ChatFile(Base64.encodeToString(moving, Base64.NO_WRAP), GIF)
         } else {
-            still(context, file)?.let { ChatImage(Base64.encodeToString(it, Base64.NO_WRAP), isAnimated = false) }
+            still(context, file)?.let { ChatFile(Base64.encodeToString(it, Base64.NO_WRAP), PICTURE) }
         }
     } catch (e: IOException) {
         logcat(LogPriority.WARN, e)
@@ -80,6 +85,11 @@ private fun ByteArray.isGif() = startsWith("GIF8")
 
 private fun ByteArray.isMovingWebp() =
     startsWith("RIFF") && startsWith("WEBPVP8X", at = 8) && size > 20 && this[20].toInt() and 0x02 != 0
+
+internal fun ByteArray.isMoving() = isGif() || isMovingWebp()
+
+/** Whether it's sound the way [VoiceRecorder] makes it, which only the player gets to open. */
+internal fun ByteArray.isVoice() = size <= MAX_BYTES && startsWith("ftyp", at = 4)
 
 /** Whether showing it can't use up all of the memory, since others decide what they send. */
 internal fun ByteArray.hasSafeSize(): Boolean {
@@ -136,14 +146,18 @@ private fun shrinkGif(file: ByteArray): ByteArray? {
     }
 }
 
-/** Keeps the images of chats on the device, so that each is only downloaded once. */
+/** Keeps the images and voice messages of chats on the device, so that each is only downloaded once. */
 @Inject
 @SingleIn(AppScope::class)
 class ChatImageCache(private val context: Context) {
     private val folder get() = File(context.cacheDir, "chat_images").apply { mkdirs() }
 
-    /** @param download gets the text of the image. */
-    suspend fun get(messageId: String, download: suspend () -> String?): ByteArray? = withContext(Dispatchers.IO) {
+    /** @param download gets the text of the file. */
+    suspend fun get(
+        messageId: String,
+        isVoice: Boolean,
+        download: suspend () -> String?,
+    ): ByteArray? = withContext(Dispatchers.IO) {
         // Others choose the name of a message, and it mustn't lead anywhere else
         if (!SAFE_NAME.matches(messageId)) return@withContext null
         val file = File(folder, messageId)
@@ -157,7 +171,7 @@ class ChatImageCache(private val context: Context) {
         } catch (_: IllegalArgumentException) {
             return@withContext null
         }
-        if (!bytes.hasSafeSize()) return@withContext null
+        if (if (isVoice) !bytes.isVoice() else !bytes.hasSafeSize()) return@withContext null
         file.writeBytes(bytes)
         trim()
         bytes

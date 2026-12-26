@@ -1,7 +1,15 @@
 package mihon.feature.social
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.text.format.DateUtils
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.content.MediaType
@@ -12,12 +20,15 @@ import androidx.compose.foundation.content.hasMediaType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -38,8 +49,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,6 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -71,13 +85,17 @@ import coil3.compose.AsyncImage
 import dev.icerock.moko.resources.StringResource
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.launch
 import mihon.feature.sharing.ShareLibraryScreen
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.ArrowForward
 import mihon.icons.materialsymbols.rounded.Chat
+import mihon.icons.materialsymbols.rounded.GifBox
+import mihon.icons.materialsymbols.rounded.Mic
 import mihon.icons.materialsymbols.rounded.Photo
 import mihon.icons.materialsymbols.rounded.Share
+import mihon.icons.materialsymbols.rounded.Sticker
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -388,6 +406,8 @@ class ChatScreen(private val id: String) : Screen() {
             val shown = messages.orEmpty()
             // Someone who isn't a friend can only be greeted once
             val canWrite = isFriend || shown.none { it.from == me }
+            val player = rememberVoicePlayer()
+            var opened by remember { mutableStateOf<ByteArray?>(null) }
             Column(modifier = Modifier.fillMaxSize().padding(contentPadding).imePadding()) {
                 val listState = rememberLazyListState()
                 LaunchedEffect(shown.size) { listState.animateScrollToItem(0) }
@@ -398,61 +418,23 @@ class ChatScreen(private val id: String) : Screen() {
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    items(shown.asReversed()) { message ->
-                        Bubble(message, isMine = message.from == me) {
-                            val picture by produceState<ByteArray?>(null, message.id) {
-                                value = viewModel.image(id, message.id)
-                            }
-                            ChatPicture(picture)
+                    items(shown.asReversed(), key = { it.id }) { message ->
+                        val file by produceState<ByteArray?>(null, message.id) {
+                            if (message.image) value = viewModel.file(id, message)
                         }
+                        Bubble(
+                            message = message,
+                            isMine = message.from == me,
+                            file = file,
+                            isPlaying = player.playing == message.id,
+                            progress = { if (player.current == message.id) player.progress else 0f },
+                            onPlay = { player.toggle(message.id, it) },
+                            onOpen = { opened = it },
+                        )
                     }
                 }
                 if (canWrite) {
-                    val context = LocalContext.current
-                    val scope = rememberCoroutineScope()
-                    var isPreparing by remember { mutableStateOf(false) }
-                    fun sendImage(uri: Uri) {
-                        if (isPreparing) return
-                        isPreparing = true
-                        scope.launch {
-                            val image = chatImage(context, uri)
-                            isPreparing = false
-                            viewModel.sendImage(id, image)
-                        }
-                    }
-                    var picked by rememberSaveable { mutableStateOf<String?>(null) }
-                    val pick = rememberGallery { picked = it.toString() }
-                    if (isBusy || isPreparing) LinearProgressIndicator(Modifier.fillMaxWidth())
-                    MessageInput(
-                        isBusy = isBusy || isPreparing,
-                        onPick = pick.takeIf { isFriend },
-                        onImage = ::sendImage.takeIf { isFriend },
-                    ) { text, onSent -> viewModel.send(id, text, isFriend, onSent) }
-                    picked?.let { uri ->
-                        AlertDialog(
-                            onDismissRequest = { picked = null },
-                            text = {
-                                AsyncImage(
-                                    model = uri,
-                                    contentDescription = null,
-                                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
-                                )
-                            },
-                            confirmButton = {
-                                TextButton(
-                                    onClick = {
-                                        picked = null
-                                        sendImage(uri.toUri())
-                                    },
-                                ) { Text(stringResource(MR.strings.social_send)) }
-                            },
-                            dismissButton = {
-                                TextButton(onClick = { picked = null }) {
-                                    Text(stringResource(MR.strings.action_cancel))
-                                }
-                            },
-                        )
-                    }
+                    ChatInput(viewModel, id, isFriend, onRecord = player::stop)
                 } else {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -466,46 +448,185 @@ class ChatScreen(private val id: String) : Screen() {
                     }
                 }
             }
+
+            opened?.let {
+                PictureViewer(
+                    picture = it,
+                    onKeep = {
+                        opened = null
+                        viewModel.keep(it)
+                    },
+                    onClose = { opened = null },
+                )
+            }
         }
     }
 }
 
+/** Everything a message can be made of. Those who aren't friends can only send text. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun Bubble(message: Message, isMine: Boolean, picture: @Composable () -> Unit = {}) {
-    Box(
-        modifier = Modifier.fillMaxWidth(),
-        contentAlignment = if (isMine) Alignment.CenterEnd else Alignment.CenterStart,
-    ) {
-        if (message.image) {
-            picture()
-            return@Box
+private fun ChatInput(viewModel: SocialViewModel, id: String, isFriend: Boolean, onRecord: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val keyboard = LocalSoftwareKeyboardController.current
+    val isSending by viewModel.isBusy.collectAsStateWithLifecycle()
+    val kept by viewModel.kept.collectAsStateWithLifecycle()
+    var isPreparing by remember { mutableStateOf(false) }
+    val isBusy = isSending || isPreparing
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    var showsStickers by rememberSaveable { mutableStateOf(false) }
+    var isRecording by remember { mutableStateOf(false) }
+
+    fun prepare(make: suspend () -> ChatFile?) {
+        if (isPreparing) return
+        isPreparing = true
+        scope.launch {
+            val file = make()
+            isPreparing = false
+            viewModel.sendFile(id, file)
         }
-        Text(
-            text = message.text,
-            modifier = Modifier
-                .widthIn(max = 280.dp)
-                .clip(MaterialTheme.shapes.large)
-                .background(
-                    if (isMine) {
-                        MaterialTheme.colorScheme.primaryContainer
+    }
+
+    fun record() {
+        onRecord()
+        showsStickers = false
+        isRecording = true
+    }
+
+    val pickPicture = rememberGallery { picked = it.toString() }
+    val pickGif = rememberLauncherForActivityResult(PickVisualMedia()) { uri -> uri?.let { picked = it.toString() } }
+    val askForMicrophone = rememberLauncherForActivityResult(RequestPermission()) { isAllowed ->
+        if (isAllowed) record() else context.toast(MR.strings.social_voice_denied, Toast.LENGTH_LONG)
+    }
+
+    BackHandler(enabled = showsStickers) { showsStickers = false }
+    LaunchedEffect(showsStickers) { if (showsStickers) viewModel.loadStickers() }
+    // There's no room for both
+    val isTyping = WindowInsets.isImeVisible
+    LaunchedEffect(isTyping) { if (isTyping) showsStickers = false }
+
+    if (isBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (isRecording) {
+        VoiceRecording(
+            isBusy = isBusy,
+            onSend = {
+                isRecording = false
+                viewModel.sendFile(id, it, failed = MR.strings.social_voice_failed)
+            },
+            onCancel = { isRecording = false },
+        )
+    } else {
+        MessageInput(
+            isBusy = isBusy,
+            tools = MessageTools(
+                onPicture = pickPicture,
+                onGif = { pickGif.launch(PickVisualMediaRequest(PickVisualMedia.SingleMimeType("image/gif"))) },
+                onStickers = {
+                    showsStickers = !showsStickers
+                    if (showsStickers) keyboard?.hide()
+                },
+                onRecord = {
+                    val permission = Manifest.permission.RECORD_AUDIO
+                    if (context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED) {
+                        record()
                     } else {
-                        MaterialTheme.colorScheme.surfaceVariant
-                    },
+                        askForMicrophone.launch(permission)
+                    }
+                },
+                onImage = { uri -> prepare { chatImage(context, uri) } },
+                showsStickers = showsStickers,
+            ).takeIf { isFriend },
+        ) { text, onSent -> viewModel.send(id, text, isFriend, onSent) }
+    }
+    if (showsStickers && isFriend) {
+        StickerPanel(
+            kept = kept,
+            isBusy = isBusy,
+            onSticker = { prepare { sticker(context, it) } },
+            onKept = { viewModel.send(id, it) },
+            onRemove = viewModel::remove,
+        )
+    }
+    picked?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { picked = null },
+            text = {
+                AsyncImage(
+                    model = uri,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
                 )
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            color = if (isMine) {
-                MaterialTheme.colorScheme.onPrimaryContainer
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        picked = null
+                        prepare { chatImage(context, uri.toUri()) }
+                    },
+                ) { Text(stringResource(MR.strings.social_send)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { picked = null }) { Text(stringResource(MR.strings.action_cancel)) }
             },
         )
     }
 }
 
+/** @param file what comes along with the message, null while it's loading or when it can't be shown. */
+@Composable
+internal fun Bubble(
+    message: Message,
+    isMine: Boolean,
+    file: ByteArray? = null,
+    isPlaying: Boolean = false,
+    progress: () -> Float = { 0f },
+    onPlay: (ByteArray) -> Unit = {},
+    onOpen: (ByteArray) -> Unit = {},
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = if (isMine) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+        val attachment = message.attachment
+        if (attachment == Attachment.Picture) {
+            ChatPicture(file, onClick = { file?.let(onOpen) })
+            return@Box
+        }
+        if (attachment == Attachment.Sticker) {
+            AsyncImage(
+                model = file,
+                contentDescription = stringResource(MR.strings.social_sticker),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(140.dp).clickable(enabled = file != null) { file?.let(onOpen) },
+            )
+            return@Box
+        }
+        Surface(
+            shape = MaterialTheme.shapes.large,
+            color = if (isMine) colors.primaryContainer else colors.surfaceVariant,
+            contentColor = if (isMine) colors.onPrimaryContainer else colors.onSurfaceVariant,
+        ) {
+            if (attachment is Attachment.Voice) {
+                VoiceMessage(attachment.seconds, isPlaying, progress, file?.let { { onPlay(it) } })
+            } else {
+                Text(
+                    text = message.text,
+                    modifier = Modifier.widthIn(max = 280.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+                )
+            }
+        }
+    }
+}
+
 /** @param picture null while it's loading, or when it can't be shown. */
 @Composable
-internal fun ChatPicture(picture: ByteArray?) {
-    val modifier = Modifier.widthIn(max = 240.dp).clip(MaterialTheme.shapes.large)
+internal fun ChatPicture(picture: ByteArray?, onClick: () -> Unit) {
+    val modifier = Modifier
+        .widthIn(max = 240.dp)
+        .clip(MaterialTheme.shapes.large)
+        .clickable(enabled = picture != null, onClick = onClick)
     if (picture == null) {
         Box(modifier.size(160.dp).background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
             Icon(
@@ -525,18 +646,28 @@ internal fun ChatPicture(picture: ByteArray?) {
 }
 
 /**
- * @param onPick opens the gallery, null where images can't be sent.
- * @param onImage gets what's chosen in the keyboard, which has GIFs and stickers of its own.
+ * What can be sent besides text.
+ *
+ * @property onImage gets what's chosen in the keyboard, which has GIFs and stickers of its own.
  */
+internal class MessageTools(
+    val onPicture: () -> Unit,
+    val onGif: () -> Unit,
+    val onStickers: () -> Unit,
+    val onRecord: () -> Unit,
+    val onImage: (Uri) -> Unit,
+    val showsStickers: Boolean,
+)
+
+/** @param tools null where only text can be sent. */
 @Composable
 internal fun MessageInput(
     isBusy: Boolean,
-    onPick: (() -> Unit)? = null,
-    onImage: ((Uri) -> Unit)? = null,
+    tools: MessageTools? = null,
     onSend: (text: String, onSent: () -> Unit) -> Unit,
 ) {
     val state = rememberTextFieldState()
-    val currentOnImage by rememberUpdatedState(onImage)
+    val currentOnImage by rememberUpdatedState(tools?.onImage)
     val receiver = remember {
         ReceiveContentListener { content ->
             val take = currentOnImage
@@ -548,31 +679,54 @@ internal fun MessageInput(
             }
         }
     }
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (onPick != null) {
-            IconButton(onClick = onPick, enabled = !isBusy) {
-                Icon(MaterialSymbols.Rounded.Photo, stringResource(MR.strings.social_send_picture))
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                state = state,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 8.dp)
+                    .then(if (tools != null) Modifier.contentReceiver(receiver) else Modifier),
+                placeholder = {
+                    Text(stringResource(if (tools != null) MR.strings.social_write else MR.strings.social_say_hi))
+                },
+                shape = MaterialTheme.shapes.extraLarge,
+                inputTransformation = InputTransformation.maxLengthTrim(Social.MESSAGE_LENGTH),
+                lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
+            )
+            if (tools != null && state.text.isBlank()) {
+                IconButton(onClick = tools.onRecord, enabled = !isBusy) {
+                    Icon(MaterialSymbols.Rounded.Mic, stringResource(MR.strings.social_voice_record))
+                }
+            } else {
+                IconButton(
+                    onClick = { onSend(state.text.toString()) { state.clearText() } },
+                    enabled = !isBusy && state.text.isNotBlank(),
+                ) {
+                    Icon(MaterialSymbols.AutoMirroredRounded.ArrowForward, stringResource(MR.strings.social_send))
+                }
             }
         }
-        OutlinedTextField(
-            state = state,
-            modifier = Modifier
-                .weight(1f)
-                .then(if (onImage != null) Modifier.contentReceiver(receiver) else Modifier),
-            placeholder = {
-                Text(stringResource(if (onImage != null) MR.strings.social_write else MR.strings.social_say_hi))
-            },
-            inputTransformation = InputTransformation.maxLengthTrim(Social.MESSAGE_LENGTH),
-            lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
-        )
-        IconButton(
-            onClick = { onSend(state.text.toString()) { state.clearText() } },
-            enabled = !isBusy && state.text.isNotBlank(),
-        ) {
-            Icon(MaterialSymbols.AutoMirroredRounded.ArrowForward, stringResource(MR.strings.social_send))
+        if (tools != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                IconButton(onClick = tools.onPicture, enabled = !isBusy) {
+                    Icon(MaterialSymbols.Rounded.Photo, stringResource(MR.strings.social_send_picture))
+                }
+                IconButton(onClick = tools.onGif, enabled = !isBusy) {
+                    Icon(MaterialSymbols.Rounded.GifBox, stringResource(MR.strings.social_send_gif))
+                }
+                IconButton(onClick = tools.onStickers) {
+                    Icon(
+                        imageVector = MaterialSymbols.Rounded.Sticker,
+                        contentDescription = stringResource(MR.strings.social_stickers),
+                        tint = if (tools.showsStickers) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            LocalContentColor.current
+                        },
+                    )
+                }
+            }
         }
     }
 }

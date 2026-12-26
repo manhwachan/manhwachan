@@ -12,6 +12,24 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 
 ## [Unreleased]
 
+## [Manhwa Chan v1.0.2.8] - 2026-12-26
+### Added
+- You choose how sources are installed: all at once inside the app, or with Android asking about each one. The app asks during setup, or before the first install
+- Voice messages of up to 2 minutes between friends. The app asks for the microphone the first time you tap it in a chat
+- Stickers in chats: 23 of our own, and any picture, GIF or sticker a friend sent that you add to yours
+- A button for GIFs, and tapping a picture in a chat opens it over the whole screen, to zoom in
+
+### Changed
+- The recap and the card for a finished manga are drawn in the style of the website, with letters cut out of newspapers
+- The widgets have the same style
+- Until you choose otherwise, Android asks before a source is installed
+
+### Removed
+- The permission to update sources that Android installed without asking
+
+### Fixed
+- The tour that shows the first time ignored most taps and couldn't be scrolled
+
 ## [Manhwa Chan v1.0.2.7] - 2026-12-25
 ### Added
 - A short manhwa of our own to read the first time you open the app. It's under How it works in the side menu too

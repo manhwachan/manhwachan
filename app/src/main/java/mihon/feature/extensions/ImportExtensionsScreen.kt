@@ -77,6 +77,7 @@ class ImportExtensionsScreen : Screen() {
         val viewModel = metroViewModel<ImportExtensionsViewModel>()
         val state by viewModel.state.collectAsStateWithLifecycle()
         val progress by viewModel.progress.collectAsStateWithLifecycle()
+        var isChoosing by rememberSaveable { mutableStateOf(false) }
 
         Scaffold(
             topBar = {
@@ -92,8 +93,19 @@ class ImportExtensionsScreen : Screen() {
                 progress = progress,
                 onImport = viewModel::import,
                 onScan = rememberSourceScanner(),
-                onInstall = viewModel::install,
+                onInstall = { if (viewModel.installsInApp == null) isChoosing = true else viewModel.install() },
                 contentPadding = contentPadding,
+            )
+        }
+
+        if (isChoosing) {
+            InstallChoiceDialog(
+                onChoose = {
+                    isChoosing = false
+                    viewModel.installsInApp = it
+                    viewModel.install()
+                },
+                onDismiss = { isChoosing = false },
             )
         }
 
@@ -316,6 +328,12 @@ class ImportExtensionsViewModel(
     val state = mutableState.asStateFlow()
 
     val progress = importer.progress
+
+    var installsInApp: Boolean?
+        get() = importer.installsInApp
+        set(value) {
+            importer.installsInApp = value
+        }
 
     init {
         importer.clear()

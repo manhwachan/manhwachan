@@ -23,6 +23,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +62,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority
+import mihon.feature.extensions.InstallChoiceDialog
 import mihon.feature.restore.rememberBackupPicker
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Add
@@ -212,6 +216,8 @@ class SharedLibraryScreen(private val uri: String, private val isPicked: Boolean
         val viewModel = assistedMetroViewModel<SharedLibraryViewModel, SharedLibraryViewModel.Factory> { create(uri) }
         val state by viewModel.state.collectAsState()
 
+        var isChoosing by rememberSaveable { mutableStateOf(false) }
+
         val received = (state as? SharedLibraryState.Ready)?.library
         LaunchedEffect(received) {
             if (received?.isShared == false) {
@@ -231,9 +237,20 @@ class SharedLibraryScreen(private val uri: String, private val isPicked: Boolean
             SharedLibraryContent(
                 state = state,
                 onChangeInstall = viewModel::setInstall,
-                onAdd = viewModel::add,
+                onAdd = { if (viewModel.hasToChoose()) isChoosing = true else viewModel.add() },
                 onDone = navigator::pop,
                 contentPadding = contentPadding,
+            )
+        }
+
+        if (isChoosing) {
+            InstallChoiceDialog(
+                onChoose = {
+                    isChoosing = false
+                    viewModel.choose(it)
+                    viewModel.add()
+                },
+                onDismiss = { isChoosing = false },
             )
         }
     }
@@ -391,6 +408,16 @@ class SharedLibraryViewModel(
 
     fun setInstall(install: Boolean) {
         mutableState.update { if (it is SharedLibraryState.Ready) it.copy(install = install) else it }
+    }
+
+    /** Whether the user has yet to say how the sources that come with it are installed. */
+    fun hasToChoose(): Boolean {
+        val ready = state.value as? SharedLibraryState.Ready ?: return false
+        return ready.install && ready.library.missing.isNotEmpty() && sharing.installsInApp == null
+    }
+
+    fun choose(inApp: Boolean) {
+        sharing.installsInApp = inApp
     }
 
     fun add() {

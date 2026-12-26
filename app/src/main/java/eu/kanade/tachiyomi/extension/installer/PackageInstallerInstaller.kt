@@ -97,8 +97,9 @@ class PackageInstallerInstaller(private val service: Service) : Installer(servic
         scope.launch {
             try {
                 val installParams = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                // Also for updates, as the user chose to be asked
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    installParams.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                    installParams.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED)
                 }
                 activeSession = entry to packageInstaller.createSession(installParams)
                 val fileSize = service.getUriSize(entry.uri) ?: throw IllegalStateException()

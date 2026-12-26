@@ -147,6 +147,12 @@ class LibrarySharing(
         )
     }
 
+    var installsInApp: Boolean?
+        get() = importer.installsInApp
+        set(value) {
+            importer.installsInApp = value
+        }
+
     /**
      * Installs [extensions], adding the stores they come from.
      *

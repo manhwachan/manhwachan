@@ -35,7 +35,7 @@ Free, open source, and built on [Mihon](https://github.com/mihonapp/mihon).
   read most and a map of your reading days. Pin up to three manga to the top.
 - **Private by default.** You choose what your profile shows.
 - **Friends**, with what they're reading if they share it.
-- **Messages** with pictures, GIFs and memes.
+- **Messages** with pictures, GIFs, stickers and voice messages.
 - **Reading twin**: finds the reader whose taste is closest to yours, says who it is, and lets you say hi. Only for those
   who join.
 - **Share your library**: your manga and extensions as a file. A friend opens it, and it's added to theirs. Your history,
@@ -96,8 +96,6 @@ Manhwa Chan comes without sources. It doesn't host, supply or recommend any cont
 - Your past month, 3 months or year as a story of up to 16 pages: how many chapters, your number one, your first series, your
   biggest day, a quiz, trading cards, your reading status, a time machine, your reading as a book, a receipt and more.
 - A card to share when you finish a manga that has ended.
-
-> The widgets and recap in these pictures are the new design, which comes with version 1.0.2.8.
 
 ## Our own manhwa
 

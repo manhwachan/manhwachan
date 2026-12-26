@@ -60,7 +60,7 @@ data class Message(
     /** Says what [image] is for apps from before there were any. */
     val text: String = "",
     val createdAt: String = "",
-    /** Whether there's an image by the same id. Left out if not, as older rules expect. */
+    /** Whether there's an image or a voice message by the same id. Left out if not, as older rules expect. */
     @EncodeDefault(EncodeDefault.Mode.NEVER) val image: Boolean = false,
     @Transient val id: String = "",
 )
@@ -409,12 +409,12 @@ class Social(
             .map { it.value.copy(id = it.id) }
             .reversed()
 
-    /** The image of a message, as text. */
+    /** The image or voice message that goes with a message, as text. */
     suspend fun image(id: String, messageId: String): String? =
         records.get("chats/${pair(records.userId(), id)}/images/$messageId", StoredImage.serializer())?.value?.data
 
     /** @throws CloudException.Conflict when saying hi for a second time to someone who isn't a friend. */
-    suspend fun send(id: String, text: String, isFriend: Boolean, image: ChatImage? = null) {
+    suspend fun send(id: String, text: String, isFriend: Boolean, image: ChatFile? = null) {
         val me = records.userId()
         val chat = pair(me, id)
         val message = Message(from = me, text = text.trim().take(MESSAGE_LENGTH), image = image != null)

@@ -308,7 +308,7 @@ class SocialEmulatorTest {
         val ada = reader("Ada") { copy(twin = true) }
         val ben = reader("Ben") { copy(twin = true) }
         val cleo = reader("Cleo")
-        val picture = ChatImage("a".repeat(CHAT_IMAGE_LENGTH), isAnimated = true)
+        val picture = ChatFile("a".repeat(CHAT_IMAGE_LENGTH), GIF)
         // Not to someone who only happens to like the same
         denied { ada.social.send(ben.id, "GIF", isFriend = false, image = picture) }
 
@@ -320,7 +320,7 @@ class SocialEmulatorTest {
         cleo.records.get("chats/${Social.pair(ada.id, ben.id)}/images/${message.id}", Message.serializer()) shouldBe
             null
         denied {
-            ada.social.send(ben.id, "GIF", isFriend = true, image = ChatImage(picture.data + "a", isAnimated = true))
+            ada.social.send(ben.id, "GIF", isFriend = true, image = ChatFile(picture.data + "a", GIF))
         }
     }
 
