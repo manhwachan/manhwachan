@@ -86,10 +86,9 @@ internal fun TourOverlay(
         modifier = Modifier
             .fillMaxSize()
             .onGloballyPositioned { origin = it.positionInWindow() }
-            // Nothing below can be tapped by accident
-            .pointerInput(Unit) {
-                awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
-            },
+            // Being here is enough to keep touches from what's below. Consuming them would also cancel those on the
+            // card, as fingers always move a little.
+            .pointerInput(Unit) {},
     ) {
         val ring = MaterialTheme.colorScheme.primary
         Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
