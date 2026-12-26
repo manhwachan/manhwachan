@@ -11,6 +11,8 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - `Other` - for technical stuff.
 
 ## [Unreleased]
+
+## [Manhwa Chan v1.0.2.9] - 2026-12-26
 ### Changed
 - A source's row on the home page goes on with what's popular when there's little new to show
 

@@ -44,8 +44,8 @@ android {
         applicationId = "app.manhwachan"
 
         // Mihon's, which its migrations depend on
-        versionCode = 46
-        versionName = "1.0.2.8"
+        versionCode = 47
+        versionName = "1.0.2.9"
 
         buildConfigField("boolean", "TELEMETRY_INCLUDED", "${Config.includeTelemetry}")
         buildConfigField("boolean", "UPDATER_ENABLED", "${Config.enableUpdater}")
