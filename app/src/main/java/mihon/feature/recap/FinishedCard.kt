@@ -1,6 +1,5 @@
 package mihon.feature.recap
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,14 +20,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -35,13 +32,14 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import eu.kanade.presentation.manga.components.MangaCover
+import eu.kanade.tachiyomi.R
 import kotlinx.coroutines.launch
-import mihon.feature.social.Character
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Share
 import tachiyomi.i18n.MR
@@ -139,40 +137,30 @@ fun FinishedDialog(finished: FinishedManga, onShare: (ImageBitmap) -> Unit, onCl
 }
 
 @Composable
-private fun Finished(finished: FinishedManga) {
-    val drift by rememberDrift(3000)
-    val entrance by rememberEntrance(millis = 1000)
-    Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
-        Display(stringResource(MR.strings.finished_title), 78, Color.White)
-        Label(stringResource(MR.strings.finished_text), 17, Color.White)
-        Box(modifier = Modifier.fillMaxWidth().weight(1f).clipToBounds(), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) {
-                rings(
-                    Offset(size.width / 2, size.height / 2),
-                    entrance * (1f + 0.04f * drift),
-                    190.dp to RecapColors.Pink,
-                    145.dp to RecapColors.Orange,
-                    100.dp to RecapColors.Lime,
-                )
-            }
-            MangaCover.Book(
-                data = finished.cover,
-                modifier = Modifier.width(150.dp).graphicsLayer {
-                    rotationZ = -5f
-                    scaleX = 0.6f + 0.4f * entrance
-                    scaleY = scaleX
-                },
-                shape = RoundedCornerShape(6.dp),
-            )
-            CharacterDisc(
-                character = Character.SUNNY,
-                color = RecapColors.Cream,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 8.dp).size(112.dp).graphicsLayer {
-                    translationY = (1f - entrance) * 200.dp.toPx()
+internal fun Finished(finished: FinishedManga) {
+    val entrance = rememberEntrance(millis = 1000)
+    Rays(at = 0.45f)
+    Column(modifier = Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        CutText(stringResource(MR.strings.finished_title), 92.dp, Color.White)
+        Label(stringResource(MR.strings.finished_text), 17, Color.White, Modifier.padding(top = 8.dp))
+        Box(modifier = Modifier.fillMaxWidth().weight(1f).padding(vertical = 14.dp), Alignment.Center) {
+            Print(finished.cover, -5f, Modifier.fillMaxHeight(0.96f).padding(end = 40.dp)) { entrance.value }
+            Art(
+                R.drawable.recap_sunny,
+                Modifier.align(Alignment.BottomEnd).fillMaxHeight(0.55f).graphicsLayer {
+                    translationY = (1f - entrance.value) * 200.dp.toPx()
                 },
             )
         }
-        Display(finished.title, 34, Color.White, Modifier.padding(vertical = 12.dp), maxLines = 2)
+        Label(
+            text = finished.title,
+            size = 24,
+            color = Color.White,
+            modifier = Modifier.padding(bottom = 12.dp),
+            weight = FontWeight.ExtraBold,
+            maxLines = 2,
+            align = TextAlign.Center,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Number(formatted(finished.chapters), stringResource(MR.strings.recap_chapters), Modifier.weight(1f))
             Number(formatted(finished.days), stringResource(MR.strings.finished_days), Modifier.weight(1f))
@@ -184,7 +172,7 @@ private fun Finished(finished: FinishedManga) {
 
 @Composable
 private fun Number(value: String, name: String, modifier: Modifier) {
-    Column(modifier = modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Display(value, 30, RecapColors.Lime, Modifier.height(34.dp))
         Label(name, 13, Color.White)
     }

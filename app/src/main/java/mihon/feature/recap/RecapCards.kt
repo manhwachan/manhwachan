@@ -2,19 +2,23 @@ package mihon.feature.recap
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,12 +47,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.manga.components.MangaCover
+import eu.kanade.tachiyomi.R
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Close
 import mihon.icons.materialsymbols.rounded.KeyboardArrowRight
@@ -58,23 +64,32 @@ import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import java.text.NumberFormat
 import java.util.Locale
-import kotlin.math.roundToInt
 import kotlin.time.Duration
 import java.time.format.TextStyle as DayStyle
 
 object RecapColors {
     val Black = Color(0xFF121212)
-    val Pink = Color(0xFFFF4F9A)
-    val Lime = Color(0xFFCDF546)
-    val Violet = Color(0xFF5B2EFF)
-    val Orange = Color(0xFFFF5A1F)
-    val Sky = Color(0xFF8FE3FF)
+    val Pink = Color(0xFFFF8CC6)
+    val Lime = Color(0xFFC8F542)
+    val Violet = Color(0xFF6A35FF)
+    val Orange = Color(0xFFFF4B2B)
+    val Sky = Color(0xFF7FD6FF)
     val Cream = Color(0xFFFFF3E4)
+    val Sun = Color(0xFFFFC92E)
+    val Blue = Color(0xFF2B49FF)
+    val Navy = Color(0xFF10123A)
 }
 
 /** Heavy, tight type that shrinks to stay on [maxLines] lines. */
 @Composable
-internal fun Display(text: String, size: Int, color: Color, modifier: Modifier = Modifier, maxLines: Int = 1) {
+internal fun Display(
+    text: String,
+    size: Int,
+    color: Color,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 1,
+    align: TextAlign = TextAlign.Unspecified,
+) {
     BasicText(
         text = text,
         modifier = modifier,
@@ -83,6 +98,7 @@ internal fun Display(text: String, size: Int, color: Color, modifier: Modifier =
             fontWeight = FontWeight.Black,
             letterSpacing = (-0.045).em,
             lineHeight = 0.95.em,
+            textAlign = align,
         ),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
@@ -98,11 +114,18 @@ internal fun Label(
     modifier: Modifier = Modifier,
     weight: FontWeight = FontWeight.Bold,
     maxLines: Int = Int.MAX_VALUE,
+    align: TextAlign = TextAlign.Unspecified,
 ) {
     BasicText(
         text = text,
         modifier = modifier,
-        style = TextStyle(color = color, fontWeight = weight, fontSize = size.sp, lineHeight = 1.25.em),
+        style = TextStyle(
+            color = color,
+            fontWeight = weight,
+            fontSize = size.sp,
+            lineHeight = 1.25.em,
+            textAlign = align,
+        ),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
     )
@@ -123,6 +146,7 @@ internal fun PillButton(
             .height(60.dp)
             .clip(CircleShape)
             .background(background)
+            .border(2.5.dp, RecapColors.Black, CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 22.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -179,36 +203,26 @@ internal fun DrawScope.rings(center: Offset, scale: Float, vararg rings: Pair<Dp
 
 @Composable
 internal fun StartCard(onPeriod: (RecapPeriod) -> Unit) {
-    val drift by rememberDrift(4000)
-    Canvas(Modifier.fillMaxSize()) {
-        rings(
-            Offset(size.width * (0.85f - 0.1f * drift), size.height * (0.4f + 0.04f * drift)),
-            1f + 0.08f * drift,
-            250.dp to RecapColors.Pink,
-            190.dp to RecapColors.Orange,
-            130.dp to RecapColors.Black,
-            70.dp to RecapColors.Violet,
-        )
-    }
+    Rays(at = 0.5f)
     CardContent {
-        Display(
-            text = stringResource(MR.strings.recap_title),
-            size = 80,
-            color = Color.White,
-            modifier = Modifier.padding(horizontal = 24.dp).height(260.dp),
-            maxLines = 3,
-        )
         Column(
-            modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            listOf(RecapColors.Lime, RecapColors.Pink, RecapColors.Cream).zip(RecapPeriod.entries) { color, period ->
-                PillButton(
-                    text = stringResource(period.label),
-                    background = color,
-                    onClick = { onPeriod(period) },
-                    icon = MaterialSymbols.Rounded.KeyboardArrowRight,
-                )
+            CutText(stringResource(MR.strings.recap_title), 76.dp, Color.White, maxLines = 3)
+            Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                Floating(R.drawable.recap_friends_jump, Modifier.fillMaxSize().padding(vertical = 8.dp))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val colors = listOf(RecapColors.Lime, RecapColors.Pink, RecapColors.Sun)
+                colors.zip(RecapPeriod.entries) { color, period ->
+                    PillButton(
+                        text = stringResource(period.label),
+                        background = color,
+                        onClick = { onPeriod(period) },
+                        icon = MaterialSymbols.Rounded.KeyboardArrowRight,
+                    )
+                }
             }
         }
     }
@@ -216,124 +230,118 @@ internal fun StartCard(onPeriod: (RecapPeriod) -> Unit) {
 
 @Composable
 internal fun EmptyCard(onRestart: () -> Unit) {
-    val drift by rememberDrift(3000)
-    Canvas(Modifier.fillMaxSize()) {
-        rings(
-            Offset(size.width / 2, size.height * 0.52f),
-            1f + 0.06f * drift,
-            150.dp to RecapColors.Violet,
-            100.dp to RecapColors.Pink,
-            50.dp to RecapColors.Cream,
-        )
-    }
+    Rays()
     CardContent {
-        Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-            Display(stringResource(MR.strings.recap_empty_title), 60, RecapColors.Black, maxLines = 2)
-            Label(stringResource(MR.strings.recap_empty_text), 20, RecapColors.Black, Modifier.padding(top = 12.dp))
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CutText(stringResource(MR.strings.recap_empty_title), 76.dp, RecapColors.Black, maxLines = 2)
+            Label(
+                text = stringResource(MR.strings.recap_empty_text),
+                size = 20,
+                color = RecapColors.Black,
+                modifier = Modifier.padding(top = 16.dp),
+                align = TextAlign.Center,
+            )
+            Floating(R.drawable.recap_puffs, Modifier.fillMaxWidth().weight(1f).padding(24.dp))
+            PillButton(
+                text = stringResource(MR.strings.recap_other_period),
+                background = Color.White,
+                onClick = onRestart,
+                icon = MaterialSymbols.Rounded.KeyboardArrowRight,
+            )
         }
-        PillButton(
-            text = stringResource(MR.strings.recap_other_period),
-            background = Color.White,
-            onClick = onRestart,
-            icon = MaterialSymbols.Rounded.KeyboardArrowRight,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp),
-        )
     }
 }
 
 @Composable
 internal fun ChaptersCard(period: RecapPeriod, recap: ReadingRecap) {
-    val climb by rememberEntrance(millis = 1100)
-    val count by rememberEntrance(delay = 200, millis = 1600)
+    val climb by rememberEntrance(millis = 900)
     Canvas(Modifier.fillMaxSize()) {
-        val steps = 7
-        val step = size.width / steps
-        repeat(steps) { index ->
-            // Each step comes up a little after the one before it
-            val up = ((climb * 1.6f) - index * 0.1f).coerceIn(0f, 1f)
-            val top = size.height - (size.height * 0.45f - index * 42.dp.toPx()) * up
-            drawRect(RecapColors.Pink, Offset(index * step, top), Size(step + 1f, size.height - top))
-            val inner = top + 88.dp.toPx() - index * 8.dp.toPx()
-            drawRect(RecapColors.Violet, Offset(index * step, inner), Size(step + 1f, size.height))
-        }
+        tornPaper(size.height - (size.height * 0.27f) * climb, RecapColors.Blue)
     }
     CardContent {
-        Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-            Label(stringResource(period.intro), 24, RecapColors.Black)
-            Display(formatted((recap.chapters * count).roundToInt()), 170, RecapColors.Black, Modifier.height(168.dp))
-            Display(pluralStringResource(MR.plurals.recap_chapters_unit, recap.chapters), 62, RecapColors.Black)
+        Column(modifier = Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Label(stringResource(period.intro), 21, RecapColors.Black)
+            CutText(
+                text = formatted(recap.chapters),
+                size = 150.dp,
+                ink = RecapColors.Black,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
+            )
+            CutText(
+                text = pluralStringResource(MR.plurals.recap_chapters_unit, recap.chapters),
+                size = 66.dp,
+                ink = RecapColors.Black,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+            Art(
+                R.drawable.recap_robot,
+                Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp).graphicsLayer {
+                    translationX = -(1f - climb) * size.width
+                },
+            )
+            Label(
+                text = stringResource(
+                    MR.strings.recap_time_and_series,
+                    recap.duration.text(),
+                    pluralStringResource(MR.plurals.recap_series, recap.seriesCount, recap.seriesCount),
+                ),
+                size = 20,
+                color = Color.White,
+                modifier = Modifier.padding(horizontal = 40.dp, vertical = 8.dp),
+                align = TextAlign.Center,
+            )
         }
-        Label(
-            text = stringResource(
-                MR.strings.recap_time_and_series,
-                recap.duration.text(),
-                pluralStringResource(MR.plurals.recap_series, recap.seriesCount, recap.seriesCount),
-            ),
-            size = 26,
-            color = Color.White,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 24.dp, bottom = 24.dp).width(200.dp),
-        )
     }
 }
 
 @Composable
 internal fun SeriesCard(recap: ReadingRecap) {
-    val drift by rememberDrift(3500)
-    val entrance by rememberEntrance(millis = 800)
+    val entrance = rememberEntrance(millis = 800)
     val first = recap.topSeries.first()
-    Canvas(Modifier.fillMaxSize()) {
-        val slant = Path().apply {
-            lineTo(size.width, 0f)
-            lineTo(size.width, size.height * (0.36f + 0.04f * drift))
-            lineTo(0f, size.height * (0.56f - 0.04f * drift))
-            close()
-        }
-        drawPath(slant, RecapColors.Orange)
-    }
+    Rays(at = 0.45f)
     CardContent {
-        Column(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
-            Display(stringResource(MR.strings.recap_number_one), 44, RecapColors.Black)
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                MangaCover.Book(
-                    data = first.cover,
-                    modifier = Modifier.width(184.dp).graphicsLayer {
-                        rotationZ = -16f + 11f * entrance
-                        scaleX = 0.7f + 0.3f * entrance
-                        scaleY = scaleX
-                    },
-                    shape = RoundedCornerShape(6.dp),
-                )
-                Display(
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CutText(stringResource(MR.strings.recap_number_one), 66.dp, RecapColors.Black, maxLines = 2)
+            Box(modifier = Modifier.weight(1f).padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
+                Print(first.cover, -5f, Modifier.fillMaxHeight().padding(end = 56.dp)) { entrance.value }
+                CutText(
                     text = "1",
-                    size = 210,
-                    color = RecapColors.Lime,
-                    modifier = Modifier.height(200.dp).graphicsLayer { translationY = (1f - entrance) * 200.dp.toPx() },
+                    size = 140.dp,
+                    ink = RecapColors.Black,
+                    modifier = Modifier.align(Alignment.BottomEnd).width(96.dp).padding(bottom = 24.dp),
+                )
+                Art(
+                    R.drawable.sticker_bolt,
+                    Modifier.align(Alignment.TopEnd).height(80.dp).graphicsLayer {
+                        rotationZ = 10f
+                        alpha = entrance.value
+                    },
                 )
             }
-            Display(first.title, 44, RecapColors.Black, Modifier.padding(top = 20.dp).height(48.dp))
-            Label(chaptersText(first.chapters), 18, RecapColors.Black)
-            Spacer(modifier = Modifier.weight(1f))
-            recap.topSeries.drop(1).forEachIndexed { index, series ->
-                val shown by rememberEntrance(delay = 500 + index * 150, millis = 500)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .graphicsLayer {
+            Label(first.title, 24, RecapColors.Black, weight = FontWeight.ExtraBold, maxLines = 1)
+            Label(chaptersText(first.chapters), 17, RecapColors.Black, Modifier.padding(bottom = 14.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                recap.topSeries.drop(1).forEachIndexed { index, series ->
+                    val shown by rememberEntrance(delay = 500 + index * 150, millis = 500)
+                    PaperRow(
+                        modifier = Modifier.height(if (recap.topSeries.size > 4) 54.dp else 62.dp).graphicsLayer {
                             alpha = shown
                             translationX = (1f - shown) * 80.dp.toPx()
                         },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Label("${index + 2}", 26, RecapColors.Black, Modifier.width(22.dp), FontWeight.Black)
-                    MangaCover.Book(series.cover, Modifier.height(46.dp), shape = RoundedCornerShape(4.dp))
-                    Label(series.title, 18, RecapColors.Black, Modifier.weight(1f), FontWeight.ExtraBold, maxLines = 1)
-                    Label(formatted(series.chapters), 16, RecapColors.Black)
+                    ) {
+                        Box(Modifier.size(28.dp).background(RecapColors.Black, CircleShape), Alignment.Center) {
+                            Label("${index + 2}", 15, Color.White)
+                        }
+                        MangaCover.Book(series.cover, Modifier.fillMaxHeight(), shape = RoundedCornerShape(5.dp))
+                        Label(series.title, 17, RecapColors.Black, Modifier.weight(1f), maxLines = 1)
+                        Label(formatted(series.chapters), 17, RecapColors.Black)
+                    }
                 }
             }
         }
@@ -342,66 +350,102 @@ internal fun SeriesCard(recap: ReadingRecap) {
 
 @Composable
 internal fun GenresCard(recap: ReadingRecap) {
-    val heights = listOf(132, 108, 88, 72, 58)
-    val widths = listOf(0.95f, 0.85f, 0.73f, 0.6f, 0.48f)
-    val sizes = listOf(66, 54, 40, 30, 22)
-    val colors = listOf(RecapColors.Lime, RecapColors.Pink, RecapColors.Orange, RecapColors.Sky, RecapColors.Cream)
+    val sizes = listOf(42, 34, 28, 23, 19)
+    val colors = listOf(RecapColors.Sun, RecapColors.Lime, Color.White, RecapColors.Sky, RecapColors.Orange)
+    Rays(at = 0.6f)
     CardContent {
-        Display(
-            text = stringResource(MR.strings.recap_genres_title),
-            size = 50,
-            color = Color.White,
-            modifier = Modifier.padding(horizontal = 24.dp).height(150.dp),
-            maxLines = 3,
-        )
-        Column(modifier = Modifier.padding(top = 176.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CutText(stringResource(MR.strings.recap_genres_title), 58.dp, RecapColors.Black, maxLines = 3)
+            Spacer(modifier = Modifier.height(18.dp))
             recap.topGenres.forEachIndexed { index, genre ->
-                val shown by rememberEntrance(delay = index * 130, millis = 700)
+                val shown by rememberEntrance(delay = 300 + index * 130, millis = 500)
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(widths[index])
-                        .height(heights[index].dp)
-                        .graphicsLayer { translationX = (shown - 1f) * size.width }
-                        .background(colors[index], RoundedCornerShape(topEndPercent = 50, bottomEndPercent = 50))
-                        .padding(start = 24.dp, end = (heights[index] / 3).dp),
-                    contentAlignment = Alignment.CenterStart,
+                        .offset(y = (-5 * index).dp)
+                        .graphicsLayer {
+                            alpha = shown
+                            scaleX = 1.5f - 0.5f * shown
+                            scaleY = scaleX
+                            rotationZ = if (index % 2 == 0) -3f else 2.5f
+                        }
+                        .paper(colors[index], RoundedCornerShape(4.dp))
+                        .padding(horizontal = 18.dp, vertical = 7.dp),
                 ) {
                     Display(genre, sizes[index], RecapColors.Black)
                 }
+            }
+            Floating(R.drawable.recap_beat, Modifier.fillMaxWidth().weight(1f))
+        }
+    }
+}
+
+private val ReadingTime.art: Int
+    get() = when (this) {
+        ReadingTime.MORNING -> R.drawable.recap_sunny
+        ReadingTime.AFTERNOON -> R.drawable.recap_puffs
+        ReadingTime.EVENING -> R.drawable.recap_calm
+        ReadingTime.NIGHT -> R.drawable.recap_blanket
+    }
+
+@Composable
+internal fun HabitCard(recap: ReadingRecap) {
+    val entrance by rememberEntrance(millis = 900)
+    Rays(at = 0.55f)
+    CardContent {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            CutText(stringResource(recap.readingTime.title), 104.dp, Color.White, maxLines = 2)
+            Label(
+                text = stringResource(recap.readingTime.text),
+                size = 20,
+                color = Color.White,
+                modifier = Modifier.padding(top = 12.dp),
+                align = TextAlign.Center,
+            )
+            Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.BottomCenter) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val radius = minOf(size.width * 0.44f, size.height * 0.46f)
+                    skyDisc(recap.readingTime, center + Offset(0f, (1f - entrance) * size.height), radius)
+                }
+                Art(recap.readingTime.art, Modifier.fillMaxWidth(0.94f).fillMaxHeight(0.72f))
+            }
+            Row(
+                modifier = Modifier.padding(top = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                val day = recap.biggestDay.getDisplayName(DayStyle.SHORT, Locale.getDefault())
+                HabitFigure(formatted(recap.longestStreak), stringResource(MR.strings.recap_streak))
+                HabitFigure(day, stringResource(MR.strings.recap_biggest_day))
             }
         }
     }
 }
 
 @Composable
-internal fun HabitCard(recap: ReadingRecap) {
-    val drift by rememberDrift(3000)
-    val entrance by rememberEntrance(millis = 900)
-    Canvas(Modifier.fillMaxSize()) {
-        val center = Offset(size.width / 2, size.height * 0.52f)
-        val scale = entrance * (1f + 0.05f * drift)
-        rings(center, scale, 210.dp to RecapColors.Lime, 160.dp to RecapColors.Pink, 108.dp to RecapColors.Violet)
-        sky(recap.readingTime, center, 56.dp.toPx() * scale)
-    }
-    CardContent {
-        Column(modifier = Modifier.padding(horizontal = 24.dp)) {
-            Display(stringResource(recap.readingTime.title), 76, RecapColors.Black)
-            Label(stringResource(recap.readingTime.text), 20, RecapColors.Black)
+private fun RowScope.HabitFigure(value: String, name: String) {
+    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(modifier = Modifier.height(78.dp), contentAlignment = Alignment.Center) {
+            CutText(value, 74.dp, Color.White)
         }
-        Row(
-            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Display(formatted((recap.longestStreak * entrance).roundToInt()), 72, RecapColors.Black)
-                Label(stringResource(MR.strings.recap_streak), 16, RecapColors.Black)
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Display(recap.biggestDay.getDisplayName(DayStyle.SHORT, Locale.getDefault()), 72, RecapColors.Black)
-                Label(stringResource(MR.strings.recap_biggest_day), 16, RecapColors.Black)
-            }
-        }
+        Label(name, 15, Color.White, Modifier.padding(top = 6.dp), align = TextAlign.Center)
     }
+}
+
+/** The sun, or a moon with its craters. */
+private fun DrawScope.skyDisc(time: ReadingTime, center: Offset, radius: Float) {
+    drawCircle(Color.White, radius, center)
+    drawCircle(if (time == ReadingTime.EVENING) RecapColors.Orange else RecapColors.Sun, radius * 0.94f, center)
+    if (time != ReadingTime.NIGHT) return
+    val crater = Color(0xFFF0AE12)
+    drawCircle(crater, radius * 0.13f, center + Offset(-radius * 0.43f, -radius * 0.42f))
+    drawCircle(crater, radius * 0.08f, center + Offset(radius * 0.43f, -radius * 0.52f))
+    drawCircle(crater, radius * 0.14f, center + Offset(radius * 0.58f, -radius * 0.1f))
+    drawCircle(crater, radius * 0.07f, center + Offset(-radius * 0.57f, radius * 0.1f))
 }
 
 /** The sun rising, up, or setting, or a moon. */
@@ -475,21 +519,19 @@ private fun Summary(period: RecapPeriod, recap: ReadingRecap) {
     Column(modifier = Modifier.fillMaxSize()) {
         Box(modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(0.dp)), Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
-                rings(
-                    center,
-                    1f,
-                    190.dp to RecapColors.Pink,
-                    145.dp to RecapColors.Orange,
-                    100.dp to RecapColors.Violet,
-                )
+                drawRect(RecapColors.Blue)
+                rays(center)
+                tornPaper(size.height - 22.dp.toPx(), RecapColors.Lime)
             }
-            MangaCover.Book(
-                data = recap.topSeries.first().cover,
-                modifier = Modifier.fillMaxHeight(0.78f),
-                shape = RoundedCornerShape(4.dp),
-            )
+            Print(recap.topSeries.first().cover, -5f, Modifier.fillMaxHeight(0.8f))
+            Art(R.drawable.sticker_heart, Modifier.align(Alignment.BottomStart).padding(18.dp).height(64.dp))
+            Art(R.drawable.sticker_bolt, Modifier.align(Alignment.TopEnd).padding(18.dp).height(64.dp))
         }
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CutText(stringResource(MR.strings.label_recap), 44.dp, RecapColors.Black)
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Ranking(
                     stringResource(MR.strings.recap_top_series),
@@ -507,7 +549,7 @@ private fun Summary(period: RecapPeriod, recap: ReadingRecap) {
                 Figure(stringResource(MR.strings.recap_time), recap.duration.text(), Modifier.weight(1f))
             }
             Row {
-                Label(stringResource(MR.strings.label_recap), 13, RecapColors.Black, Modifier.weight(1f))
+                Label(stringResource(MR.strings.app_name), 13, RecapColors.Black, Modifier.weight(1f))
                 Label(stringResource(period.label), 13, RecapColors.Black)
             }
         }
