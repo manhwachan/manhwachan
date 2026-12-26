@@ -19,7 +19,7 @@ stored there.
 | Profile: photo or character, name, username, bio, likes, dislikes and what you choose to show of your reading | Friends and people you asked to be friends. Anyone signed in if you make it public |
 | Reading twin entry: the profile without username and what you're reading now | Anyone signed in, only while you've joined |
 | Profile pictures: the banner, the status and small covers of what you read the most, if you show your series | Whoever can see the profile |
-| Messages, and the pictures and GIFs in them | The two people in the conversation |
+| Messages, and the pictures, GIFs, stickers and voice messages in them | The two people in the conversation |
 | Friends and requests | The two people |
 | People you blocked | You |
 | Reports | Whoever runs the project |
@@ -33,6 +33,8 @@ Nothing private or 18+ goes into your profile, twin entry, recap or shared libra
 A photo you upload is cut to a small square on your device first, which also leaves out where and when it was taken.
 
 The camera is only used when you choose to scan a QR code with sources. The code is read on your device, and no picture is kept.
+
+The microphone is only used while you record a voice message in a chat. A recording is sent when you choose to send it.
 
 ## Removing it
 
