@@ -18,12 +18,12 @@ import androidx.glance.layout.Column
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxHeight
+import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.text.FontStyle
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
@@ -33,7 +33,6 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.manga.model.asMangaCover
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.widget.R
-import tachiyomi.presentation.widget.util.appWidgetInnerRadius
 import java.time.LocalDate
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
@@ -52,7 +51,7 @@ class NextUpWidget : ReadingWidget<NextUpWidget.Data>() {
             day = day,
             leftBefore = Clock.System.now() - 14.days,
         )?.manga ?: return Data(day, null, "", null)
-        return Data(day, manga.id, manga.title, cover(context, manga.asMangaCover()))
+        return Data(day, manga.id, manga.title, cover(context, manga.asMangaCover(), 5f))
     }
 
     @Composable
@@ -69,26 +68,39 @@ class NextUpWidget : ReadingWidget<NextUpWidget.Data>() {
         when (layout) {
             WidgetLayout.WIDE -> Row(modifier = container, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
-                    Bubble(line, 17, GlanceModifier.fillMaxWidth().defaultWeight())
-                    Spacer(GlanceModifier.height(6.dp))
-                    Title(data.title, 15, GlanceModifier.fillMaxWidth())
+                    Bubble(line, 18, GlanceModifier.fillMaxWidth().defaultWeight())
+                    Spacer(GlanceModifier.height(4.dp))
+                    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Sticker(R.drawable.widget_sticker_fox, 34)
+                        Spacer(GlanceModifier.width(6.dp))
+                        Title(data.title, 15, GlanceModifier.defaultWeight())
+                    }
                 }
-                Spacer(GlanceModifier.width(12.dp))
-                Cover(data.cover, GlanceModifier.width(84.dp).fillMaxHeight().appWidgetInnerRadius())
+                Spacer(GlanceModifier.width(10.dp))
+                Cover(data.cover, null, GlanceModifier.width(88.dp).fillMaxHeight())
             }
-            WidgetLayout.SMALL -> Column(modifier = container) {
-                Bubble(line, 13, GlanceModifier.fillMaxWidth().defaultWeight())
+            WidgetLayout.SMALL -> Box(modifier = container) {
+                Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
+                    Cover(data.cover, data.title, GlanceModifier.size(82.dp, 114.dp))
+                }
+                Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
+                    if (data.cover != null) {
+                        Sticker(R.drawable.widget_sticker_fox, 42)
+                    } else {
+                        Title(data.title, 13, GlanceModifier.width(56.dp))
+                    }
+                }
+                Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+                    Bubble(line, 13, GlanceModifier.size(112.dp, 60.dp))
+                }
+            }
+            WidgetLayout.TINY -> Column(
+                modifier = container,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Cover(data.cover, null, GlanceModifier.fillMaxWidth().defaultWeight())
                 Spacer(GlanceModifier.height(4.dp))
-                Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Cover(data.cover, GlanceModifier.size(36.dp, 52.dp).appWidgetInnerRadius())
-                    Spacer(GlanceModifier.width(8.dp))
-                    Title(data.title, 13, GlanceModifier.defaultWeight())
-                }
-            }
-            WidgetLayout.TINY -> Column(modifier = container) {
-                Cover(data.cover, GlanceModifier.fillMaxWidth().defaultWeight().appWidgetInnerRadius())
-                Spacer(GlanceModifier.height(6.dp))
-                Title(data.title, 13, GlanceModifier.fillMaxWidth())
+                Title(data.title, 12, GlanceModifier, maxLines = 1)
             }
         }
     }
@@ -106,12 +118,11 @@ class NextUpWidget : ReadingWidget<NextUpWidget.Data>() {
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = text.uppercase(),
+                    text = text,
                     style = TextStyle(
                         color = ColorProvider(R.color.widget_ink),
                         fontSize = size.sp,
                         fontWeight = FontWeight.Bold,
-                        fontStyle = FontStyle.Italic,
                         textAlign = TextAlign.Center,
                     ),
                     maxLines = 2,
@@ -121,7 +132,7 @@ class NextUpWidget : ReadingWidget<NextUpWidget.Data>() {
     }
 
     @Composable
-    private fun Title(title: String, size: Int, modifier: GlanceModifier) {
+    private fun Title(title: String, size: Int, modifier: GlanceModifier, maxLines: Int = 2) {
         Text(
             text = title,
             style = TextStyle(
@@ -129,18 +140,17 @@ class NextUpWidget : ReadingWidget<NextUpWidget.Data>() {
                 fontSize = size.sp,
                 fontWeight = FontWeight.Bold,
             ),
-            maxLines = 2,
+            maxLines = maxLines,
             modifier = modifier,
         )
     }
 
     private companion object {
         val COLORS = listOf(
-            R.color.widget_yellow,
-            R.color.widget_cyan,
-            R.color.widget_green,
             R.color.widget_pink,
-            R.color.widget_orange,
+            R.color.widget_yellow,
+            R.color.widget_sky,
+            R.color.widget_lime,
         )
         val LINES = listOf(
             MR.strings.widget_next_line_1,

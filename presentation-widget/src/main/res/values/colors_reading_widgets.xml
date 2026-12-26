@@ -1,13 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The paper cut-outs of the logo, the same by day and night -->
+<!-- The colors of the website and its paper cut-outs, the same by day and night -->
 <resources>
-    <color name="widget_ink">#FF141318</color>
-    <color name="widget_paper">#FFFFF8EA</color>
-    <color name="widget_paper_faded">#B3FFF8EA</color>
-    <color name="widget_yellow">#FFFFE200</color>
-    <color name="widget_blue">#FF2654FF</color>
-    <color name="widget_cyan">#FF4FE0FF</color>
-    <color name="widget_green">#FF22D65C</color>
-    <color name="widget_pink">#FFFF8FB1</color>
-    <color name="widget_orange">#FFFF7A1A</color>
+    <color name="widget_ink">#FF14121A</color>
+    <color name="widget_paper">#FFFFFFFF</color>
+    <color name="widget_tomato">#FFFF4B2B</color>
+    <color name="widget_blue">#FF2B49FF</color>
+    <color name="widget_pink">#FFFF8CC6</color>
+    <color name="widget_yellow">#FFFFC92E</color>
+    <color name="widget_sky">#FF8FE0FF</color>
+    <color name="widget_lime">#FFC8F542</color>
 </resources>

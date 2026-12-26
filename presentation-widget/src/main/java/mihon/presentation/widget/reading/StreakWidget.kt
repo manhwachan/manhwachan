@@ -24,6 +24,8 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
@@ -66,65 +68,53 @@ class StreakWidget : ReadingWidget<StreakWidget.Data>() {
                 Numbers(
                     data = data,
                     modifier = GlanceModifier.defaultWeight().fillMaxHeight(),
-                    showDots = false,
                     isTiny = isLow(LocalSize.current),
                 )
                 Spacer(GlanceModifier.width(12.dp))
                 Bars(data, GlanceModifier.fillMaxHeight())
             }
         } else {
-            Numbers(data, container, showDots = layout == WidgetLayout.SMALL, isTiny = layout == WidgetLayout.TINY)
+            Numbers(data, container, isTiny = layout == WidgetLayout.TINY)
         }
     }
 
     @Composable
-    private fun Numbers(data: Data, modifier: GlanceModifier, showDots: Boolean, isTiny: Boolean = false) {
+    private fun Numbers(data: Data, modifier: GlanceModifier, isTiny: Boolean) {
         val context = LocalContext.current
+        val digits = data.streak.toString().map(Char::digitToInt)
+        // So that a long streak still fits next to the bars
+        val size = when (digits.size) {
+            1, 2 -> if (isTiny) 50 else 72
+            3 -> if (isTiny) 34 else 50
+            else -> if (isTiny) 24 else 36
+        }
         Column(modifier = modifier) {
-            Text(
-                text = data.streak.toString(),
-                style = TextStyle(
-                    color = ColorProvider(R.color.widget_paper),
-                    fontSize = if (isTiny) 34.sp else 46.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-                maxLines = 1,
-            )
-            Text(
-                text = if (data.streak == 0) {
-                    context.stringResource(MR.strings.widget_streak_empty)
-                } else {
-                    context.pluralStringResource(MR.plurals.widget_streak_days, data.streak)
-                },
-                style = TextStyle(
-                    color = ColorProvider(R.color.widget_paper),
-                    fontSize = if (isTiny) 13.sp else 14.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                maxLines = 2,
-            )
-            Spacer(GlanceModifier.defaultWeight())
-            if (showDots) {
-                Row {
-                    data.week.forEach { chapters ->
-                        val dot = if (chapters > 0) R.drawable.widget_dot_on else R.drawable.widget_dot
-                        // In a box each, as Glance leaves out what's past the 10th in a row
-                        Box(modifier = GlanceModifier.padding(end = 4.dp)) {
-                            Image(
-                                provider = ImageProvider(dot),
-                                contentDescription = null,
-                                modifier = GlanceModifier.size(12.dp),
-                            )
-                        }
-                    }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                digits.forEachIndexed { index, digit ->
+                    Image(
+                        provider = ImageProvider(DIGITS[digit]),
+                        contentDescription = data.streak.toString().takeIf { index == 0 },
+                        modifier = GlanceModifier.size((size * 0.8f).dp, size.dp),
+                    )
                 }
-            } else if (!isTiny) {
-                val chapters = data.week.sum()
+            }
+            Spacer(GlanceModifier.defaultWeight())
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                 Text(
-                    text = context.pluralStringResource(MR.plurals.widget_week_chapters, chapters, chapters),
-                    style = TextStyle(color = ColorProvider(R.color.widget_yellow), fontSize = 13.sp),
-                    maxLines = 1,
+                    text = if (data.streak == 0) {
+                        context.stringResource(MR.strings.widget_streak_empty)
+                    } else {
+                        context.pluralStringResource(MR.plurals.widget_streak_days, data.streak)
+                    },
+                    style = TextStyle(
+                        color = ColorProvider(R.color.widget_paper),
+                        fontSize = if (isTiny) 13.sp else 16.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    maxLines = 2,
+                    modifier = GlanceModifier.defaultWeight(),
                 )
+                if (data.streak > 0 && !isTiny) Sticker(R.drawable.widget_sticker_flame, 38)
             }
         }
     }
@@ -132,25 +122,34 @@ class StreakWidget : ReadingWidget<StreakWidget.Data>() {
     @Composable
     private fun Bars(data: Data, modifier: GlanceModifier) {
         val most = data.week.max().coerceAtLeast(1)
-        Row(modifier = modifier, verticalAlignment = Alignment.Bottom) {
-            data.week.forEachIndexed { index, chapters ->
+        val chapters = data.week.sum()
+        val description = LocalContext.current.pluralStringResource(MR.plurals.widget_week_chapters, chapters, chapters)
+        Row(
+            modifier = modifier.semantics { contentDescription = description },
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            data.week.forEachIndexed { index, read ->
                 val day = data.today.minusDays((ReadingWidgetData.WEEK - 1L) - index)
                 Column(
                     modifier = GlanceModifier.width(19.dp).fillMaxHeight(),
                     verticalAlignment = Alignment.Bottom,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    val bar = if (chapters > 0) R.drawable.widget_bar_on else R.drawable.widget_bar
+                    val bar = if (read > 0) BARS[index % BARS.size] else R.drawable.widget_bar
                     Box(
                         modifier = GlanceModifier
                             .width(13.dp)
-                            .height((MIN_BAR + (MAX_BAR - MIN_BAR) * chapters / most).dp)
+                            .height((MIN_BAR + (MAX_BAR - MIN_BAR) * read / most).dp)
                             .background(ImageProvider(bar)),
                     ) {}
                     Spacer(GlanceModifier.height(4.dp))
                     Text(
                         text = day.dayOfWeek.getDisplayName(DayStyle.NARROW, Locale.getDefault()),
-                        style = TextStyle(color = ColorProvider(R.color.widget_paper), fontSize = 11.sp),
+                        style = TextStyle(
+                            color = ColorProvider(R.color.widget_paper),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
                         maxLines = 1,
                     )
                 }
@@ -160,7 +159,21 @@ class StreakWidget : ReadingWidget<StreakWidget.Data>() {
 
     private companion object {
         const val MIN_BAR = 13
-        const val MAX_BAR = 62
+        const val MAX_BAR = 66
+
+        val BARS = listOf(R.drawable.widget_bar_lime, R.drawable.widget_bar_pink, R.drawable.widget_bar_yellow)
+        val DIGITS = listOf(
+            R.drawable.widget_digit_0,
+            R.drawable.widget_digit_1,
+            R.drawable.widget_digit_2,
+            R.drawable.widget_digit_3,
+            R.drawable.widget_digit_4,
+            R.drawable.widget_digit_5,
+            R.drawable.widget_digit_6,
+            R.drawable.widget_digit_7,
+            R.drawable.widget_digit_8,
+            R.drawable.widget_digit_9,
+        )
     }
 }
 

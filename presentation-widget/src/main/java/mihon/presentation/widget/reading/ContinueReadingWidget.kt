@@ -3,6 +3,7 @@ package mihon.presentation.widget.reading
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -10,6 +11,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
+import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.background
@@ -55,7 +57,7 @@ class ContinueReadingWidget : ReadingWidget<ContinueReadingWidget.Data>() {
                 it.name
             }
         }
-        return Data(Reading(last.mangaId, next?.id, last.title, chapter), cover(context, last.coverData))
+        return Data(Reading(last.mangaId, next?.id, last.title, chapter), cover(context, last.coverData, -5f))
     }
 
     @Composable
@@ -67,31 +69,36 @@ class ContinueReadingWidget : ReadingWidget<ContinueReadingWidget.Data>() {
             reading.chapterId == null -> openManga(context, reading.mangaId)
             else -> openChapter(context, reading.mangaId, reading.chapterId)
         }
-        val container = modifier.background(R.color.widget_ink).clickable(actionStartActivity(intent))
+        val container = modifier.background(R.color.widget_tomato).clickable(actionStartActivity(intent))
         when {
             reading == null -> Empty(container, showButton = layout != WidgetLayout.TINY)
             layout == WidgetLayout.WIDE -> Wide(reading, data.cover, container)
-            else -> Small(reading, data.cover, container, showButton = layout != WidgetLayout.TINY)
+            else -> Small(reading, data.cover, container, isTiny = layout == WidgetLayout.TINY)
         }
     }
 
     @Composable
-    private fun Small(reading: Reading, cover: Bitmap?, modifier: GlanceModifier, showButton: Boolean) {
-        Box(modifier = modifier, contentAlignment = Alignment.BottomStart) {
-            Cover(cover, GlanceModifier.fillMaxSize())
+    private fun Small(reading: Reading, cover: Bitmap?, modifier: GlanceModifier, isTiny: Boolean) {
+        Box(modifier = modifier.padding(10.dp)) {
+            if (cover != null) {
+                Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                    Cover(cover, reading.title, GlanceModifier.fillMaxHeight())
+                }
+            } else {
+                // Without a cover nothing else says what it is
+                Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+                    Title(reading.title, 15, GlanceModifier.padding(end = 40.dp))
+                }
+            }
             Box(
-                modifier = GlanceModifier.fillMaxSize().background(ImageProvider(R.drawable.widget_scrim)),
-                contentAlignment = Alignment.BottomStart,
+                modifier = GlanceModifier.fillMaxSize(),
+                contentAlignment = if (isTiny) Alignment.BottomEnd else Alignment.TopEnd,
             ) {
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth().padding(12.dp),
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    Titles(reading, GlanceModifier.defaultWeight(), 14)
-                    if (showButton) {
-                        Spacer(GlanceModifier.width(8.dp))
-                        PlayButton(40)
-                    }
+                PlayButton(if (isTiny) 36 else 40)
+            }
+            if (!isTiny) {
+                Box(modifier = GlanceModifier.fillMaxSize(), contentAlignment = Alignment.BottomEnd) {
+                    Chapter(reading)
                 }
             }
         }
@@ -99,39 +106,60 @@ class ContinueReadingWidget : ReadingWidget<ContinueReadingWidget.Data>() {
 
     @Composable
     private fun Wide(reading: Reading, cover: Bitmap?, modifier: GlanceModifier) {
-        Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-            Cover(cover, GlanceModifier.width(100.dp).fillMaxHeight())
-            Column(modifier = GlanceModifier.defaultWeight().padding(start = 14.dp)) {
-                Text(
-                    text = LocalContext.current.stringResource(MR.strings.widget_continue),
-                    style = TextStyle(color = ColorProvider(R.color.widget_paper_faded), fontSize = 12.sp),
-                    maxLines = 1,
-                )
-                Spacer(GlanceModifier.height(2.dp))
-                Titles(reading, GlanceModifier, 18)
+        val isLow = isLow(LocalSize.current)
+        Row(
+            modifier = modifier.padding(start = 12.dp, top = 10.dp, end = 14.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Cover(cover, null, GlanceModifier.width(if (isLow) 68.dp else 96.dp).fillMaxHeight())
+            Spacer(GlanceModifier.width(12.dp))
+            Column(modifier = GlanceModifier.defaultWeight().fillMaxHeight()) {
+                Title(reading.title, if (isLow) 16 else 19, GlanceModifier)
+                Spacer(GlanceModifier.height(6.dp))
+                Chapter(reading)
+                if (!isLow) {
+                    Spacer(GlanceModifier.defaultWeight())
+                    Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                        Sticker(R.drawable.widget_sticker_bolt, 38)
+                        Spacer(GlanceModifier.defaultWeight())
+                        PlayButton(44)
+                    }
+                }
             }
-            Box(modifier = GlanceModifier.padding(horizontal = 14.dp)) { PlayButton(52) }
+            if (isLow) {
+                Spacer(GlanceModifier.width(8.dp))
+                PlayButton(44)
+            }
         }
     }
 
     @Composable
-    private fun Titles(reading: Reading, modifier: GlanceModifier, size: Int) {
-        Column(modifier = modifier) {
-            Text(
-                text = reading.title,
-                style = TextStyle(
-                    color = ColorProvider(R.color.widget_paper),
-                    fontSize = size.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-                maxLines = 2,
-            )
+    private fun Title(title: String, size: Int, modifier: GlanceModifier) {
+        Text(
+            text = title,
+            style = TextStyle(
+                color = ColorProvider(R.color.widget_paper),
+                fontSize = size.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+            maxLines = 2,
+            modifier = modifier,
+        )
+    }
+
+    @Composable
+    private fun Chapter(reading: Reading) {
+        Box(
+            modifier = GlanceModifier
+                .background(ImageProvider(R.drawable.widget_pill))
+                .padding(horizontal = 10.dp, vertical = 3.dp),
+        ) {
             Text(
                 text = reading.chapter ?: LocalContext.current.stringResource(MR.strings.widget_up_to_date),
                 style = TextStyle(
-                    color = ColorProvider(R.color.widget_yellow),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
+                    color = ColorProvider(R.color.widget_ink),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
                 ),
                 maxLines = 1,
             )
@@ -150,13 +178,13 @@ class ContinueReadingWidget : ReadingWidget<ContinueReadingWidget.Data>() {
     @Composable
     private fun Empty(modifier: GlanceModifier, showButton: Boolean) {
         Column(modifier = modifier.padding(14.dp), verticalAlignment = Alignment.Bottom) {
-            if (showButton) PlayButton(40)
+            if (showButton) Sticker(R.drawable.widget_sticker_bolt, 44)
             Spacer(GlanceModifier.defaultWeight())
             Text(
                 text = LocalContext.current.stringResource(MR.strings.widget_continue_empty),
                 style = TextStyle(
                     color = ColorProvider(R.color.widget_paper),
-                    fontSize = 14.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                 ),
                 maxLines = 3,
@@ -169,14 +197,20 @@ class ContinueReadingWidget : ReadingWidget<ContinueReadingWidget.Data>() {
     }
 }
 
+/** @param cover already [framed][ReadingWidget.framed]. */
 @Composable
-internal fun Cover(cover: Bitmap?, modifier: GlanceModifier) {
+internal fun Cover(cover: Bitmap?, title: String?, modifier: GlanceModifier) {
     Image(
-        provider = if (cover != null) ImageProvider(cover) else ImageProvider(R.drawable.appwidget_cover_error),
-        contentDescription = null,
+        provider = if (cover != null) ImageProvider(cover) else ImageProvider(R.drawable.widget_cover_none),
+        contentDescription = title,
         modifier = modifier,
-        contentScale = ContentScale.Crop,
+        contentScale = ContentScale.Fit,
     )
+}
+
+@Composable
+internal fun Sticker(@DrawableRes sticker: Int, size: Int) {
+    Image(provider = ImageProvider(sticker), contentDescription = null, modifier = GlanceModifier.size(size.dp))
 }
 
 class ContinueReadingWidgetReceiver : ReadingWidgetReceiver() {
