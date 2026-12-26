@@ -1,0 +1,50 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="768"
+    android:viewportHeight="768">
+    <group
+        android:scaleX="0.76"
+        android:scaleY="0.76"
+        android:translateX="189.44"
+        android:translateY="186.4">
+        <path
+            android:pathData="M256 42Q420 50 432 232Q438 400 256 484Q74 400 80 232Q92 50 256 42zM256 226Q196 184 108 200V318Q196 304 256 346Q316 304 404 318V200Q316 184 256 226zM90 158Q256 90 422 158L424 174Q256 106 88 174z"
+            android:fillColor="#FF000000"
+            android:fillType="evenOdd" />
+        <path
+            android:pathData="M398 336L496 372 436 392 470 446 372 398z"
+            android:fillColor="#FF000000" />
+        <path
+            android:pathData="M256 226V346"
+            android:strokeColor="#FF000000"
+            android:strokeWidth="7"
+            android:strokeLineCap="round" />
+        <group
+            android:scaleX="0.98"
+            android:scaleY="0.98"
+            android:translateX="180"
+            android:translateY="252">
+            <path
+                android:pathData="M-46 -14Q-8 -34 44 6Q30 40 -6 40Q-42 36 -46 -14zM-12,12a10,16 0 1,0 20,0a10,16 0 1,0 -20,0z"
+                android:fillColor="#FF000000"
+                android:fillType="evenOdd" />
+            <path
+                android:pathData="M-60 -24Q-10 -48 52 4L46 14Q-8 -28 -48 -10z"
+                android:fillColor="#FF000000" />
+        </group>
+        <group
+            android:scaleX="-0.98"
+            android:scaleY="0.98"
+            android:translateX="332"
+            android:translateY="252">
+            <path
+                android:pathData="M-46 -14Q-8 -34 44 6Q30 40 -6 40Q-42 36 -46 -14zM-12,12a10,16 0 1,0 20,0a10,16 0 1,0 -20,0z"
+                android:fillColor="#FF000000"
+                android:fillType="evenOdd" />
+            <path
+                android:pathData="M-60 -24Q-10 -48 52 4L46 14Q-8 -28 -48 -10z"
+                android:fillColor="#FF000000" />
+        </group>
+    </group>
+</vector>

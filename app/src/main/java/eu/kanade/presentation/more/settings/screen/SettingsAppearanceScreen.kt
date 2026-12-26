@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.core.app.ActivityCompat
@@ -28,6 +30,8 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toJavaLocalDateTime
 import kotlinx.datetime.toLocalDateTime
 import mihon.app.di.appGraph
+import mihon.feature.icon.AppIcon
+import mihon.feature.icon.AppIconPreferenceWidget
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -68,6 +72,8 @@ object SettingsAppearanceScreen : SearchableSettings {
         val amoledPref = uiPreferences.themeDarkAmoled
         val amoled by amoledPref.collectAsState()
 
+        var appIcon by remember { mutableStateOf(AppIcon.current(context)) }
+
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_category_theme),
             preferenceItems = listOf(
@@ -94,6 +100,19 @@ object SettingsAppearanceScreen : SearchableSettings {
                             onItemClick = { appThemePref.set(it) },
                         )
                     }
+                },
+                Preference.PreferenceItem.CustomPreference(
+                    title = stringResource(MR.strings.pref_app_icon),
+                ) {
+                    AppIconPreferenceWidget(
+                        value = appIcon,
+                        onItemClick = {
+                            if (it != appIcon) {
+                                it.use(context)
+                                appIcon = it
+                            }
+                        },
+                    )
                 },
                 Preference.PreferenceItem.SwitchPreference(
                     preference = uiPreferences.logoFollowsTheme,

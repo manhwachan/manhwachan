@@ -61,16 +61,10 @@
             tools:replace="android:screenOrientation" />
 
         <activity
-            android:name=".ui.main.MainActivity"
+            android:name="mihon.app.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:theme="@style/Theme.Tachiyomi.SplashScreen">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-
             <!-- Legacy deeplink to add extension store -->
             <intent-filter android:label="@string/action_addExtensionStore">
                 <action android:name="android.intent.action.VIEW" />
@@ -142,12 +136,88 @@
                 <data android:mimeType="application/x-gzip" />
                 <data android:mimeType="application/x-protobuf+gzip" />
             </intent-filter>
+        </activity>
+
+        <!--
+        What the home screen opens, one for each icon in AppIcon. Exactly one is on.
+        The first has the name the main screen had before there was a choice, so that it stays on home screens.
+        Never rename or remove one: whoever uses it would lose the app's icon.
+        -->
+        <activity-alias
+            android:name=".ui.main.MainActivity"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher"
+            android:targetActivity="mihon.app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
 
             <!--suppress AndroidDomInspection -->
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
-        </activity>
+        </activity-alias>
+
+        <activity-alias
+            android:name="mihon.app.icon.Ninja"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_ninja"
+            android:roundIcon="@mipmap/ic_launcher_ninja"
+            android:targetActivity="mihon.app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!--suppress AndroidDomInspection -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name="mihon.app.icon.Hood"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_hood"
+            android:roundIcon="@mipmap/ic_launcher_hood"
+            android:targetActivity="mihon.app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!--suppress AndroidDomInspection -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
+
+        <activity-alias
+            android:name="mihon.app.icon.Star"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_star"
+            android:roundIcon="@mipmap/ic_launcher_star"
+            android:targetActivity="mihon.app.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!--suppress AndroidDomInspection -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity-alias>
 
         <activity
             android:name=".crash.CrashActivity"

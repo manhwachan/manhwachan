@@ -13,6 +13,9 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 ## [Unreleased]
 
 ## [Manhwa Chan v1.0.2.9] - 2026-12-26
+### Added
+- Choose the app's icon: the original, or one of three ninjas. It's in the settings under Appearance
+
 ### Changed
 - A source's row on the home page goes on with what's popular when there's little new to show
 

@@ -7,8 +7,8 @@ import dev.zacsweers.metro.HasMemberInjections
 import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
-import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.util.view.setComposeContent
+import mihon.app.MainActivity
 import mihon.app.di.appGraph
 import tachiyomi.presentation.core.screens.LoadingScreen
 

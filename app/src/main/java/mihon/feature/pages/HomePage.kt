@@ -77,9 +77,9 @@ import eu.kanade.tachiyomi.data.coil.InstalledSourceIcon
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
 import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
-import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import kotlinx.coroutines.launch
+import mihon.app.MainActivity
 import mihon.feature.extensions.ImportExtensionsScreen
 import mihon.feature.social.SocialViewModel
 import mihon.icons.materialsymbols.MaterialSymbols

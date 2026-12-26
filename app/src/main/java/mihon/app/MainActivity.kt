@@ -1,4 +1,4 @@
-package eu.kanade.tachiyomi.ui.main
+package mihon.app
 
 import android.animation.ValueAnimator
 import android.app.SearchManager

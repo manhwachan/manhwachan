@@ -13,7 +13,7 @@ object Constants {
     const val MANGA_EXTRA = "manga"
     const val CHAPTER_EXTRA = "chapter"
 
-    const val MAIN_ACTIVITY = "eu.kanade.tachiyomi.ui.main.MainActivity"
+    const val MAIN_ACTIVITY = "mihon.app.MainActivity"
     const val READER_ACTIVITY = "eu.kanade.tachiyomi.ui.reader.ReaderActivity"
 
     // Shortcut actions

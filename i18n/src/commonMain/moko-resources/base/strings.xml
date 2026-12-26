@@ -231,6 +231,12 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="pref_app_icon">App icon</string>
+    <string name="pref_app_icon_summary">Your home screen can take a few seconds to show it. Some phones move the icon or close the app once.</string>
+    <string name="app_icon_original">Original</string>
+    <string name="app_icon_ninja">Ninja</string>
+    <string name="app_icon_hood">Hood</string>
+    <string name="app_icon_star">Star</string>
     <string name="pref_logo_follows_theme">Match the logo to my colors</string>
     <string name="pref_logo_follows_theme_summary">Off keeps the logo in its own colors</string>
     <string name="theme_coral">Coral</string>
