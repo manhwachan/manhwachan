@@ -20,6 +20,8 @@ import tachiyomi.domain.manga.repository.MangaRepository
  *
  * What's for adults is private by itself once private mode has been set up, unless the user moved it. Sources that
  * only have that are private as a whole. Those that have both are sorted manga by manga.
+ *
+ * Until then the library stays as it is, but what's for adults isn't offered either.
  */
 @Inject
 @SingleIn(AppScope::class)
@@ -67,15 +69,20 @@ class HiddenManga(
                 key in shown -> false
                 isSourceHidden(manga.source) -> true
                 !isSetUp -> false
-                isSorted(manga.source) -> !manga.hasDetails() || !manga.isForEveryone()
-                else -> AdultContent.isAdult(manga)
+                else -> isForAdults(manga)
             }
+        }
+
+        private fun isForAdults(manga: Manga): Boolean = if (sources.isMixed(manga.source)) {
+            !manga.hasDetails() || !manga.isForEveryone()
+        } else {
+            AdultContent.isAdult(manga)
         }
 
         /** Whether its details have to be looked up first to tell on which side it belongs. */
         fun isUnsure(manga: Manga): Boolean {
             val key = key(manga.source, manga.url)
-            return isSorted(manga.source) && !manga.hasDetails() && key !in hidden && key !in shown &&
+            return sources.isMixed(manga.source) && !manga.hasDetails() && key !in hidden && key !in shown &&
                 !AdultContent.isAdult(manga)
         }
 
@@ -86,13 +93,19 @@ class HiddenManga(
          * Whether to offer it when browsing and searching. In private mode that's everything, except for what sources
          * that have both show in the main app.
          */
-        fun isOffered(manga: Manga): Boolean =
-            if (isPrivateMode) !isSorted(manga.source) || isHidden(manga) else !isHidden(manga)
+        fun isOffered(manga: Manga): Boolean = when {
+            isPrivateMode -> !sources.isMixed(manga.source) || isHidden(manga)
+            isHidden(manga) -> false
+            isSetUp || key(manga.source, manga.url) in shown -> true
+            // Only seen when the user opened it. Without private mode there's no other place for what it has
+            sources.isAdult(manga.source) -> true
+            else -> !isForAdults(manga)
+        }
 
         fun isSourceVisible(id: Long): Boolean = isPrivateMode || !isSourceHidden(id)
 
-        /** Whether what this source has is sorted manga by manga. */
-        fun isSorted(source: Long): Boolean = isSetUp && sources.isMixed(source)
+        /** Whether to show what it has without the user having chosen it, such as on the home page. */
+        fun isSourceOffered(id: Long): Boolean = isPrivateMode || !(isSourceHidden(id) || sources.isAdult(id))
 
         private fun isSourceHidden(id: Long) =
             id.toString() in sources.hidden || (isSetUp && sources.isAdult(id))

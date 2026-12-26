@@ -61,7 +61,10 @@ class GlobalSearchViewModel(
     override suspend fun getEnabledSources(): List<Source> {
         val rules = hiddenManga.rules()
         return super.getEnabledSources()
-            .filter { rules.isSourceVisible(it.id) }
+            .filter {
+                // Searching in one extension is up to the user
+                if (extensionFilter == null) rules.isSourceOffered(it.id) else rules.isSourceVisible(it.id)
+            }
             .filter { state.value.sourceFilter != SourceFilter.PinnedOnly || "${it.id}" in pinnedSources }
     }
 

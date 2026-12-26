@@ -20,10 +20,27 @@ object AdultContent {
 
     // On a source that has both, these are enough
     private val CLEAR_HINTS = UNSURE_GENRES + setOf(
-        "nudity", "nude", "sexual violence", "sexual abuse", "sex", "sex toys", "bondage", "bdsm", "netorare", "ntr",
+        "ecchi", "nudity", "nude", "sexual violence", "sexual abuse", "sex", "sex toys", "bondage", "bdsm",
+        "netorare", "ntr",
         "milf", "incest", "fetish", "ahegao", "big breasts", "large breasts", "blowjob", "creampie", "nakadashi",
         "femdom", "futanari", "gangbang", "group sex", "threesome", "lolicon", "shotacon", "rape", "stockings",
         "sole female", "sole male", "vanilla", "doujinshi", "full color hentai", "pornhwa", "semi-explicit",
+    )
+
+    // These only tell what kind of comic it is, or who it's about or for. Some sources say nothing else
+    private val NEUTRAL = setOf(
+        "manga", "manhwa", "manhua", "comic", "comics", "webtoon", "webtoons", "web comic", "webcomic", "long strip",
+        "oneshot", "one shot", "novel", "light novel", "web novel", "anthology", "4 koma", "adaptation", "full color",
+        "full colour", "colored", "official colored", "fan colored", "raw", "completed", "complete", "ongoing",
+        "releasing", "finished", "hiatus", "english", "japanese", "korean", "chinese", "seinen", "josei", "harem",
+        "reverse harem", "boys love", "boys' love", "girls love", "girls' love", "bl", "gl", "yaoi", "yuri",
+        "shounen ai", "shoujo ai",
+    )
+
+    // On a source that has both, these are enough. "dj" is short for a comic made by fans of a series
+    private val CLEAR_TITLE = Regex(
+        """doujin|goudoushi|hentai|\bfuck|\bcunt|\bporn|\bnsfw|\berotic|\bsex\b|\S\s+dj\b(?=\s*(?:[-–(\[]|$))""",
+        RegexOption.IGNORE_CASE,
     )
 
     private val NAME = Regex(
@@ -54,11 +71,14 @@ object AdultContent {
 
     /**
      * Whether something from a source that also has things for adults is surely not one of those. A source that says
-     * nothing about it leaves that open.
+     * nothing about it, or only what kind of comic it is, leaves that open.
      */
     fun isForEveryone(title: String, genres: List<String>?, description: String? = null): Boolean {
         val names = genres.orEmpty().map { it.trim().lowercase() }.filter { it.isNotEmpty() }
-        return names.isNotEmpty() && names.none { it in CLEAR_HINTS } && !isAdult(title, genres, description)
+        return names.any { it.replace('-', ' ').replace('_', ' ') !in NEUTRAL } &&
+            names.none { it in CLEAR_HINTS } &&
+            !CLEAR_TITLE.containsMatchIn(title) &&
+            !isAdult(title, genres, description)
     }
 
     /** Whether a source only has things for adults, going by its name or address. */

@@ -387,7 +387,7 @@ private fun LazyListScope.sourceRows(discovery: Discovery, hasMark: Boolean, act
     items(discovery.sources, key = { "source-${it.id}" }) { source ->
         LaunchedEffect(source.id, discovery.round) { actions.onLoad(source.id) }
         val catalog = discovery.catalogs[source.id]
-        val manga = catalog?.run { latest.ifEmpty { popular } }.orEmpty()
+        val manga = catalog?.row.orEmpty()
         val onOpenSource = { actions.onOpenSource(source.id) }
         Column {
             SectionTitle(source.name, hasMark = false, onMore = onOpenSource, isWordy = hasMark) {

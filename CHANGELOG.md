@@ -11,6 +11,12 @@ The format is a modified version of [Keep a Changelog](https://keepachangelog.co
 - `Other` - for technical stuff.
 
 ## [Unreleased]
+### Changed
+- A source's row on the home page goes on with what's popular when there's little new to show
+
+### Fixed
+- Sources that have both could show 18+ manga outside private mode when they only said what kind of comic it is, such as "Manga"
+- 18+ manga showed on the home page, in search and in sources that have both until private mode had a PIN
 
 ## [Manhwa Chan v1.0.2.8] - 2026-12-26
 ### Added

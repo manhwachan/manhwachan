@@ -33,7 +33,27 @@ class HiddenMangaTest {
     private suspend fun visibleById() = hidden.visibleById(flowOf(listOf(1L, 2L, 3L))) { it }.first()
 
     @Test
-    fun `nothing changes until there is a PIN`() = runBlocking<Unit> {
+    fun `what's for adults isn't offered without a PIN either`() {
+        hidden.rememberSources(listOf(9), listOf(7))
+        var rules = hidden.rules()
+        rules.isOffered(plain) shouldBe true
+        rules.isOffered(adult) shouldBe false
+        rules.isOffered(known(4, "Manga", "Action")) shouldBe true
+        rules.isOffered(known(5, "Manga")) shouldBe false
+        rules.isUnsure(manga(6, 7)) shouldBe true
+        // Still there for who opens it, as there's no other place for it
+        rules.isSourceOffered(9) shouldBe false
+        rules.isSourceVisible(9) shouldBe true
+        rules.isOffered(fromAdultSource) shouldBe true
+        rules.isSourceOffered(7) shouldBe true
+
+        hidden.decide(listOf(adult), isHidden = false)
+        rules = hidden.rules()
+        rules.isOffered(adult) shouldBe true
+    }
+
+    @Test
+    fun `the library doesn't change until there is a PIN`() = runBlocking<Unit> {
         visible().shouldContainExactly(1, 2, 3)
         visibleById().shouldContainExactly(1, 2, 3)
         hidden.rules().isSourceVisible(9) shouldBe true
@@ -107,7 +127,6 @@ class HiddenMangaTest {
         val notLoaded = manga(8, 7, "Action")
         val cameByAgain = notLoaded.copy(description = "About a farmer")
 
-        hidden.rules().isOffered(forAdults) shouldBe true
         hidden.pin.set("x")
         var rules = hidden.rules()
         rules.isSourceVisible(7) shouldBe true

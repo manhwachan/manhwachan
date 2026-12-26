@@ -207,14 +207,29 @@ class HomeSourcesTest {
     }
 
     @Test
-    fun `what was loaded before private mode was set up is sorted too`() {
+    fun `what was loaded before a source was known to have both is sorted too`() = test(source(1)) {
+        await { it.catalogs.size == 1 }.popular.size shouldBe 3
+        looked.size shouldBe 0
         hidden.rememberSources(emptyList(), listOf(1L))
-        test(source(1)) {
-            await { it.catalogs.size == 1 }.popular.size shouldBe 3
-            looked.size shouldBe 0
-            hidden.pin.set("x")
-            await { it.popular.size == 2 }
+        await { it.popular.size == 2 }
+    }
+
+    @Test
+    fun `without a PIN nothing for adults is shown either`() {
+        hidden.rememberSources(listOf(2L), listOf(1L))
+        test(source(1), source(2), source(3)) {
+            val state = await { it.catalogs.size == 2 && it.catalogs.getValue(1).popular.size == 2 }
+            state.sources.map { it.id } shouldBe listOf(1L, 3L)
+            state.catalogs.getValue(1).latest.size shouldBe 2
+            asked shouldNotContain 2L
         }
+    }
+
+    @Test
+    fun `a row with little that's new goes on with what's popular`() {
+        fun manga(ids: IntRange) = ids.map { Manga.create().copy(id = it.toLong()) }
+        Catalog(1, popular = manga(2..9), latest = manga(1..2)).row.map { it.id } shouldBe (1L..9L).toList()
+        Catalog(1, popular = manga(8..9), latest = manga(1..7)).row.map { it.id } shouldBe (1L..7L).toList()
     }
 
     @Test

@@ -14,7 +14,15 @@ data class Catalog(
     val sourceId: Long,
     val popular: List<Manga>,
     val latest: List<Manga>,
-)
+) {
+    /** What's new, and what's popular as well if that's little, such as when most of it is for adults. */
+    val row: List<Manga>
+        get() = if (latest.size >= ENOUGH) latest else (latest + popular).distinctBy { it.id }
+
+    private companion object {
+        const val ENOUGH = 6
+    }
+}
 
 /**
  * What all of the installed sources have to offer, as far as they were loaded.

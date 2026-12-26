@@ -37,6 +37,33 @@ class AdultContentTest {
         AdultContent.isForEveryone("A [18+]", listOf("Comedy")) shouldBe false
         AdultContent.isForEveryone("A", listOf(" ")) shouldBe false
         AdultContent.isForEveryone("A", null) shouldBe false
+        AdultContent.isForEveryone("A", listOf("Comedy", "Ecchi")) shouldBe false
+    }
+
+    @Test
+    fun `where there's both, the kind of comic says nothing about who it's for`() {
+        listOf("Manga", "Manhwa", "One-Shot", "one_shot", "Boys Love", "Seinen").forEach {
+            AdultContent.isForEveryone("A", listOf(it)) shouldBe false
+        }
+        AdultContent.isForEveryone("A", listOf("Manga", "Boys Love", "Completed")) shouldBe false
+        AdultContent.isForEveryone("A", listOf("Manhwa", "Action", "Fantasy")) shouldBe true
+        AdultContent.isForEveryone("A", listOf("Manga", "Boys Love", "Romance")) shouldBe true
+        // Elsewhere that's how most sources are
+        AdultContent.isAdult("A", listOf("Manga")) shouldBe false
+    }
+
+    @Test
+    fun `where there's both, titles tell too`() {
+        listOf(
+            "Moon Knights - Lesson! (Doujinshi)",
+            "Moon Knights dj - Beach",
+            "Beach - Moon Knights dj",
+            "Fuck x Moon",
+        )
+            .forEach { AdultContent.isForEveryone(it, listOf("Manga", "Comedy")) shouldBe false }
+        listOf("DJ of the Night", "The DJ Next Door", "Sextuplets", "Scunthorpe Days").forEach {
+            AdultContent.isForEveryone(it, listOf("Manga", "Comedy")) shouldBe true
+        }
     }
 
     @Test

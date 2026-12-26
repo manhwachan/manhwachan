@@ -73,13 +73,18 @@ class SortedPagingSourceTest {
     }
 
     @Test
-    fun `other sources and those without a PIN aren't looked up`() = runTest {
+    fun `only sources that have both are looked up`() = runTest {
         val titles = titles { "Smut" }
         backgroundScope.sorted(titles, source = 2).page(1).data.size shouldBe 20
-        hidden.pin.set("")
-        hidden.pin.delete()
-        backgroundScope.sorted(titles).page(1).data.size shouldBe 20
         looked shouldBe 0
+    }
+
+    @Test
+    fun `it's the same without a PIN, and when only the kind of comic is said`() = runTest {
+        hidden.pin.delete()
+        val titles = titles { if (it.id % 2 == 0L) "Comedy" else "Manga" }
+        backgroundScope.sorted(titles).page(1).data.map { it.id } shouldBe (100L..118L step 2).toList()
+        looked shouldBe 20
     }
 
     @Test

@@ -116,7 +116,7 @@ class PagesViewModel(
         hiddenManga.rulesAsFlow(),
         titleCheck.verdictsAsFlow(),
     ) { all, rules, verdicts ->
-        val sources = all.sources.filter { rules.isSourceVisible(it.id) }
+        val sources = all.sources.filter { rules.isSourceOffered(it.id) }
         val ids = sources.mapTo(HashSet()) { it.id }
         fun List<Manga>.shown() = filter(verdicts::isOffered)
         all.copy(
@@ -243,7 +243,7 @@ class PagesViewModel(
         val lastUsed = sourcePreferences.lastUsedSource.get()
         val inLibrary = getLibraryManga.await().groupingBy { it.manga.source }.eachCount()
         val sources = sourceManager.getOnlineSources()
-            .filter { it.lang in languages && it.id.toString() !in disabled && rules.isSourceVisible(it.id) }
+            .filter { it.lang in languages && it.id.toString() !in disabled && rules.isSourceOffered(it.id) }
             .sortedWith(
                 compareByDescending<HttpSource> { rules.isPrivateMode && hiddenManga.isAdultSource(it.id) }
                     .thenByDescending { rules.isPrivateMode && hiddenManga.isMixedSource(it.id) }
